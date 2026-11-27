@@ -111,8 +111,14 @@ it('requires archive permission and allows a permitted user to preview its priva
         ->get(route('arsip.index'))
         ->assertForbidden();
 
-    $this->actingAs(tndeArchiveUserWith('arsip.index'))
+    $indexer = tndeArchiveUserWith('arsip.index');
+
+    $this->actingAs($indexer)
         ->get(route('arsip.show', $letter->letter_id))
+        ->assertForbidden();
+
+    $this->actingAs($indexer)
+        ->get(route('letter.docs.preview', $doc))
         ->assertForbidden();
 
     $archivist = tndeArchiveUserWith('arsip.index', 'arsip.show');

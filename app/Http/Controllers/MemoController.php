@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class MemoController extends Controller
 {
@@ -246,6 +247,8 @@ class MemoController extends Controller
             ]);
 
             return redirect()->route('memo.index');
+        } catch (HttpExceptionInterface $th) {
+            throw $th;
         } catch (\Throwable $th) {
             Inertia::flash('toast', [
                 'type' => 'error',

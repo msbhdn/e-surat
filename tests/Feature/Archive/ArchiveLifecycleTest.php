@@ -134,6 +134,37 @@ it('rejects a direct close from a user outside the recipient chain', function ()
         ->and(ArchiveRecord::query()->count())->toBe(0);
 });
 
+it('rejects a close when the memo recipient belongs to another letter', function () {
+    $registrar = User::factory()->create();
+    $senderPosition = Position::create(['name' => 'Sekretaris', 'is_active' => true]);
+    $recipientPosition = Position::create(['name' => 'Kepala Bagian Umum', 'is_active' => true]);
+    $targetPosition = Position::create(['name' => 'Inspektur', 'is_active' => true]);
+
+    [$letter] = archiveCloseLetter($registrar, $senderPosition, $recipientPosition);
+    [, $foreignRecipient] = archiveCloseLetter($registrar, $senderPosition, $recipientPosition);
+    $actor = archiveCloseUserAt($recipientPosition, 'memo.close');
+
+    $memo = Memo::create([
+        'letter_id' => $letter->id,
+        'letter_recipient_id' => $foreignRecipient->id,
+        'from_user_id' => $registrar->id,
+        'from_position_id' => $targetPosition->id,
+        'to_position_id' => $recipientPosition->id,
+        'received_at' => now(),
+    ]);
+
+    $this->actingAs($actor)
+        ->post(route('memo.store.close'), [
+            'memo_id' => $memo->id,
+            'catatan' => 'Percobaan silang.',
+        ])
+        ->assertForbidden();
+
+    expect($letter->fresh()->status)->toBe('open')
+        ->and(Memo::query()->count())->toBe(1)
+        ->and(ArchiveRecord::query()->count())->toBe(0);
+});
+
 it('rejects a mismatched letter and a second close without duplicate archive records', function () {
     $registrar = User::factory()->create();
     $senderPosition = Position::create(['name' => 'Sekretaris', 'is_active' => true]);
