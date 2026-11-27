@@ -45,7 +45,8 @@ class PrimaryController extends Controller
             ->with(['activityDispo', 'activityMemo'])
             ->whereHas('letter', function (Builder $query) {
                 $query->where('type', 'in')
-                    ->where('category', '1');
+                    ->where('category', '1')
+                    ->where('status', 'open');
             })
             ->when($request->filled('search'), function (Builder $query) use ($request) {
                 $search = $request->input('search');

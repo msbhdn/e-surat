@@ -23,10 +23,8 @@ class StoreMemoCloseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'letter_id_primary' => ['required', 'integer'],
-            'letter_recipient_id' => ['required', 'integer'],
-            'to_position_id' => ['required', 'integer'],
-            'catatan' => ['nullable', 'string'],
+            'memo_id' => ['required', 'integer'],
+            'catatan' => ['nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -38,12 +36,9 @@ class StoreMemoCloseRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'letter_id_primary.required' => 'ID utama surat wajib disertakan.',
-            'letter_id_primary.integer' => 'ID utama surat harus berupa angka.',
-            'letter_recipient_id.required' => 'ID penerima surat wajib disertakan.',
-            'letter_recipient_id.integer' => 'ID penerima surat harus berupa angka.',
-            'to_position_id.required' => 'Jabatan tujuan penutupan surat wajib dipilih.',
-            'to_position_id.integer' => 'Jabatan tujuan penutupan surat tidak valid.',
+            'memo_id.required' => 'ID nota dinas wajib disertakan.',
+            'memo_id.integer' => 'ID nota dinas tidak valid.',
+            'catatan.max' => 'Catatan penutupan maksimal 2000 karakter.',
         ];
     }
 }

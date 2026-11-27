@@ -111,9 +111,24 @@ class MemoController extends Controller
         ]);
     }
 
-    public function createClose(Memo $memo, string $letter_id): Response
+    public function createClose(Request $request, Memo $memo, string $letter_id): Response
     {
-        $letter = $memo->letter()->where('status', 'open')->firstOrFail();
+        $letter = $memo->letter()
+            ->where('letter_id', $letter_id)
+            ->where('status', 'open')
+            ->firstOrFail();
+
+        abort_if($memo->is_cc, 403, 'Nota dinas tembusan tidak dapat menutup surat.');
+
+        $currentPosition = $request->user()?->currentPosition()?->first();
+
+        abort_if(
+            ! $currentPosition || (int) $memo->to_position_id !== (int) $currentPosition->id,
+            403,
+            'Anda tidak memiliki akses ke nota dinas ini.'
+        );
+
+        $this->authorizeFollowUp($request, $memo->letter_recipient_id, $letter);
 
         $recipients = $this->getTimeline($letter->id);
 
@@ -205,11 +220,25 @@ class MemoController extends Controller
     public function storeClose(StoreMemoCloseRequest $request, CloseMemoAction $action): RedirectResponse
     {
         $user = $request->user();
-        $currentPosition = $user->currentPosition()->first();
         $validated = $request->validated();
 
+        $memo = Memo::query()->findOrFail($validated['memo_id']);
+        $currentPosition = $user?->currentPosition()?->first();
+
+        abort_if(
+            ! $currentPosition || (int) $memo->to_position_id !== (int) $currentPosition->id,
+            403,
+            'Anda tidak memiliki akses ke nota dinas ini.'
+        );
+
+        $letter = $memo->letter()->where('status', 'open')->firstOrFail();
+
+        abort_if($memo->is_cc, 403, 'Nota dinas tembusan tidak dapat menutup surat.');
+
+        $this->authorizeFollowUp($request, $memo->letter_recipient_id, $letter);
+
         try {
-            $action->handle($user, $currentPosition, $validated);
+            $action->handle($user, $currentPosition, $memo, $validated['catatan'] ?? '');
 
             Inertia::flash('toast', [
                 'type' => 'success',
