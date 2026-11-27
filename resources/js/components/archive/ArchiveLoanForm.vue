@@ -15,7 +15,7 @@ const props = defineProps<{
 }>();
 
 const letterId = computed(() => props.archive.letter?.letter_id);
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date().toLocaleDateString('en-CA');
 
 const form = useForm({
     borrower_id: '',

@@ -203,6 +203,10 @@ it('blocks disposal until retention and loan rules allow it', function () {
     ]);
 
     $this->actingAs($actor)
+        ->post(route('arsip.dispose', $record->letter->letter_id), [])
+        ->assertSessionHasErrors('note');
+
+    $this->actingAs($actor)
         ->post(route('arsip.dispose', $record->letter->letter_id), ['note' => 'Musnah'])
         ->assertSessionHasErrors('archive');
 
@@ -258,6 +262,24 @@ it('blocks disposal until retention and loan rules allow it', function () {
             ->where('archive.lifecycle_status', 'disposed')
             ->where('archive.disposal_note', 'Musnah sesuai jadwal retensi.')
         );
+});
+
+it('rejects a loan on a disposed record', function () {
+    $actor = archiveManageUserWith('arsip.store');
+    $borrower = User::factory()->create(['is_active' => true]);
+    $record = archiveManageRecord(archiveManageLetter(User::factory()->create()), [
+        'disposed_at' => now(),
+        'disposal_note' => 'Sudah dimusnahkan.',
+    ]);
+
+    $this->actingAs($actor)
+        ->post(route('arsip.loan.store', $record->letter->letter_id), [
+            'borrower_id' => $borrower->id,
+            'due_at' => now()->addDay()->toDateString(),
+        ])
+        ->assertSessionHasErrors('archive');
+
+    expect(ArchiveLoan::query()->count())->toBe(0);
 });
 
 it('denies every archive mutation without permission', function () {

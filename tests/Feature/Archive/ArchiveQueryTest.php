@@ -245,6 +245,25 @@ it('streams filtered CSV rows with the archive columns', function () {
         ->and($content)->toContain('active');
 });
 
+it('escapes formula-like cells in CSV export', function () {
+    $viewer = archiveQueryUserWith('arsip.index');
+    $registrar = User::factory()->create();
+    $letter = archiveQueryLetter($registrar, [
+        'sender' => '=HYPERLINK("http://evil")',
+        'subject' => '@SUM(1,1)',
+        'number' => '+123',
+    ]);
+    archiveQueryRecord($letter);
+
+    $content = $this->actingAs($viewer)
+        ->get(route('arsip.export'))
+        ->streamedContent();
+
+    expect($content)->toContain("'=HYPERLINK")
+        ->and($content)->toContain("'@SUM")
+        ->and($content)->toContain("'+123");
+});
+
 it('renders the printable view and the archive detail contract', function () {
     $archivist = archiveQueryUserWith('arsip.index', 'arsip.show');
     $registrar = User::factory()->create();

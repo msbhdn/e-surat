@@ -278,6 +278,7 @@ function goToDetail(item: ArchiveRecord) {
                                 <TableHead class="min-w-32">Klasifikasi</TableHead>
                                 <TableHead class="min-w-42">Pengirim</TableHead>
                                 <TableHead class="min-w-46">Perihal</TableHead>
+                                <TableHead class="min-w-36">Nomor Surat</TableHead>
                                 <TableHead class="min-w-38">Tanggal Diterima</TableHead>
                                 <TableHead class="min-w-34">Retensi Sampai</TableHead>
                                 <TableHead class="min-w-38">Lokasi / Box</TableHead>
@@ -308,6 +309,7 @@ function goToDetail(item: ArchiveRecord) {
                                     <span class="text-muted-foreground block text-xs">{{ categoryName(item.letter?.category ?? '') }}</span>
                                 </TableCell>
                                 <TableCell class="align-top">{{ item.letter?.subject ?? '-' }}</TableCell>
+                                <TableCell class="align-top">{{ item.letter?.number ?? '-' }}</TableCell>
                                 <TableCell class="align-top">{{ formatDate(item.letter?.receipt_date) }}</TableCell>
                                 <TableCell class="align-top">
                                     <span v-if="item.retention_until">{{ formatDate(item.retention_until) }}</span>
@@ -331,7 +333,7 @@ function goToDetail(item: ArchiveRecord) {
                                 </TableCell>
                             </TableRow>
                             <TableRow v-if="archives.data.length === 0">
-                                <TableCell colspan="8" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
+                                <TableCell colspan="9" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>

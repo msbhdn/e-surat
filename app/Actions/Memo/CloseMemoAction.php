@@ -90,8 +90,14 @@ class CloseMemoAction
             // Nota dinas penutupan tetap dihitung sebagai nota dinas baru.
             InboxItemCreated::dispatch($closingMemo);
 
-            // Hapus cache badge inbox posisi penerima memo penutupan
-            InboxCountsCache::forgetPositions([$closingMemo->to_position_id]);
+            // Hapus cache badge seluruh posisi penerima surat dan tujuan memo
+            // penutupan agar badge tidak menghitung surat yang sudah ditutup.
+            $recipientPositions = LetterRecipient::query()
+                ->where('letter_id', $letter->id)
+                ->pluck('to_position_id')
+                ->all();
+
+            InboxCountsCache::forgetPositions([...$recipientPositions, $closingMemo->to_position_id]);
 
             return $closingMemo;
         });

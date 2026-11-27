@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useFormattedDate } from '@/composables/useFormattedDate';
-import type { ArchiveFilters, ArchiveRecord } from '@/types';
+import { categoryInbox, letterReceivedVia, letterSecurityClassification } from '@/data/helpers';
+import type { ArchiveFilters, ArchiveLifecycleStatus, ArchiveRecord } from '@/types';
 import { Head } from '@inertiajs/vue3';
 import { Printer } from '@lucide/vue';
 
@@ -14,6 +15,17 @@ const props = defineProps<{
 
 const { formatDate, formatDateTime } = useFormattedDate();
 
+const statusLabels: Record<ArchiveLifecycleStatus, string> = {
+    active: 'Aktif',
+    loaned: 'Dipinjam',
+    overdue: 'Terlambat',
+    disposed: 'Dimusnahkan',
+};
+
+function labelOf(options: { value: string; name: string }[], value?: string | null): string {
+    return options.find((option) => option.value === value)?.name ?? '-';
+}
+
 function printPage() {
     window.print();
 }
@@ -22,7 +34,7 @@ function printPage() {
 <template>
     <Head title="Cetak Arsip Surat" />
 
-    <div class="mx-auto max-w-350 p-6 print:p-0">
+    <div class="mx-auto max-w-500 p-6 print:p-0">
         <div class="mb-4 flex items-start justify-between gap-4 print:hidden">
             <div>
                 <h1 class="text-xl font-semibold">Arsip Surat</h1>
@@ -38,35 +50,48 @@ function printPage() {
             Tampilan cetak dibatasi 2.000 baris pertama. Gunakan unduhan CSV untuk daftar lengkap.
         </p>
 
-        <table class="w-full border-collapse text-xs">
+        <table class="w-full border-collapse text-[10px]">
             <thead>
                 <tr class="border-b text-left">
-                    <th class="p-1.5">Agenda</th>
-                    <th class="p-1.5">Klasifikasi</th>
-                    <th class="p-1.5">Pengirim</th>
-                    <th class="p-1.5">Perihal</th>
-                    <th class="p-1.5">Diterima</th>
-                    <th class="p-1.5">Retensi Sampai</th>
-                    <th class="p-1.5">Lokasi / Box</th>
-                    <th class="p-1.5">Status</th>
+                    <th class="p-1">Agenda</th>
+                    <th class="p-1">Arah</th>
+                    <th class="p-1">Kategori</th>
+                    <th class="p-1">Kode Klasifikasi</th>
+                    <th class="p-1">Nama Klasifikasi</th>
+                    <th class="p-1">Nomor Surat</th>
+                    <th class="p-1">Pengirim</th>
+                    <th class="p-1">Perihal</th>
+                    <th class="p-1">Tanggal Diterima</th>
+                    <th class="p-1">Sifat Surat</th>
+                    <th class="p-1">Sumber Penerimaan</th>
+                    <th class="p-1">Status</th>
+                    <th class="p-1">Retensi Sampai</th>
+                    <th class="p-1">Lokasi</th>
+                    <th class="p-1">Box</th>
+                    <th class="p-1">Tanggal Pemusnahan</th>
                 </tr>
             </thead>
             <tbody>
                 <tr v-for="item in archives" :key="item.id" class="border-b align-top">
-                    <td class="p-1.5">{{ item.letter?.agenda ?? '-' }}</td>
-                    <td class="p-1.5">{{ item.classification_code ?? '-' }}</td>
-                    <td class="p-1.5">{{ item.letter?.sender ?? '-' }}</td>
-                    <td class="p-1.5">{{ item.letter?.subject ?? '-' }}</td>
-                    <td class="p-1.5">{{ formatDate(item.letter?.receipt_date) }}</td>
-                    <td class="p-1.5">{{ item.retention_until ? formatDate(item.retention_until) : 'Perlu ditinjau' }}</td>
-                    <td class="p-1.5">
-                        {{ item.storage_location ?? '-' }}
-                        <span v-if="item.box_number"> / Box {{ item.box_number }}</span>
-                    </td>
-                    <td class="p-1.5">{{ item.lifecycle_status }}</td>
+                    <td class="p-1">{{ item.letter?.agenda ?? '-' }}</td>
+                    <td class="p-1">{{ item.letter?.type ?? '-' }}</td>
+                    <td class="p-1">{{ labelOf(categoryInbox, item.letter?.category) }}</td>
+                    <td class="p-1">{{ item.classification_code ?? '-' }}</td>
+                    <td class="p-1">{{ item.classification_name ?? '-' }}</td>
+                    <td class="p-1">{{ item.letter?.number ?? '-' }}</td>
+                    <td class="p-1">{{ item.letter?.sender ?? '-' }}</td>
+                    <td class="p-1">{{ item.letter?.subject ?? '-' }}</td>
+                    <td class="p-1">{{ formatDate(item.letter?.receipt_date) }}</td>
+                    <td class="p-1">{{ labelOf(letterSecurityClassification, item.letter?.security_classification) }}</td>
+                    <td class="p-1">{{ labelOf(letterReceivedVia, item.letter?.received_via) }}</td>
+                    <td class="p-1">{{ statusLabels[item.lifecycle_status] }}</td>
+                    <td class="p-1">{{ item.retention_until ? formatDate(item.retention_until) : 'Perlu ditinjau' }}</td>
+                    <td class="p-1">{{ item.storage_location ?? '-' }}</td>
+                    <td class="p-1">{{ item.box_number ?? '-' }}</td>
+                    <td class="p-1">{{ item.disposed_at ? formatDate(item.disposed_at) : '-' }}</td>
                 </tr>
                 <tr v-if="archives.length === 0">
-                    <td colspan="8" class="p-3 text-center">Data tidak ditemukan.</td>
+                    <td colspan="16" class="p-3 text-center">Data tidak ditemukan.</td>
                 </tr>
             </tbody>
         </table>
@@ -76,3 +101,12 @@ function printPage() {
         </p>
     </div>
 </template>
+
+<style>
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 10mm;
+    }
+}
+</style>

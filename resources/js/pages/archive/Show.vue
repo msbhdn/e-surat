@@ -34,6 +34,12 @@ const { data: timelineData, isOpen: isTimelineOpen, open: openTimeline } = useRe
 const letter = computed(() => props.archive.letter);
 const isDisposed = computed(() => props.archive.lifecycle_status === 'disposed');
 
+const retentionActionLabels: Record<string, string> = {
+    review: 'Tinjau',
+    destroy: 'Musnah',
+    permanent: 'Permanen',
+};
+
 const closedAt = computed(() => {
     if (!props.archive.closed_at) {
         return '-';
@@ -99,7 +105,7 @@ function goBack() {
                     <dd>
                         <span v-if="archive.retention_years">{{ archive.retention_years }} tahun</span>
                         <span v-else>Belum diatur</span>
-                        <span class="text-muted-foreground"> ({{ archive.retention_action }})</span>
+                        <span class="text-muted-foreground"> ({{ retentionActionLabels[archive.retention_action] }})</span>
                     </dd>
                 </div>
                 <div>

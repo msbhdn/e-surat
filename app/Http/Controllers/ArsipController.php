@@ -215,24 +215,27 @@ class ArsipController extends Controller
             $query->lazy(500)->each(function (ArchiveRecord $record) use ($handle): void {
                 $letter = $record->letter;
 
-                fputcsv($handle, [
-                    $letter?->agenda,
-                    $letter?->type,
-                    $letter?->category,
-                    $record->classification_code,
-                    $record->classification_name,
-                    $letter?->number,
-                    $letter?->sender,
-                    $letter?->subject,
-                    $letter?->receipt_date,
-                    $letter?->security_classification,
-                    $letter?->received_via,
-                    $record->lifecycleStatus(),
-                    $record->retention_until?->toDateString(),
-                    $record->storage_location,
-                    $record->box_number,
-                    $record->disposed_at?->toDateString(),
-                ], ',', '"', '');
+                fputcsv($handle, array_map(
+                    fn (mixed $value): mixed => $this->csvValue($value),
+                    [
+                        $letter?->agenda,
+                        $letter?->type,
+                        $letter?->category,
+                        $record->classification_code,
+                        $record->classification_name,
+                        $letter?->number,
+                        $letter?->sender,
+                        $letter?->subject,
+                        $letter?->receipt_date,
+                        $letter?->security_classification,
+                        $letter?->received_via,
+                        $record->lifecycleStatus(),
+                        $record->retention_until?->toDateString(),
+                        $record->storage_location,
+                        $record->box_number,
+                        $record->disposed_at?->toDateString(),
+                    ]
+                ), ',', '"', '');
             });
 
             fclose($handle);
@@ -259,6 +262,18 @@ class ArsipController extends Controller
             'truncated' => fn () => $total > 2000,
             'printedAt' => fn () => now()->toIso8601String(),
         ]);
+    }
+
+    /**
+     * Cegah formula injection saat CSV dibuka di spreadsheet.
+     */
+    private function csvValue(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
     }
 
     /**

@@ -6,8 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useFormattedDate } from '@/composables/useFormattedDate';
 import { usePermissions } from '@/composables/usePermissions';
 import type { ArchiveLoan, ArchiveRecord } from '@/types';
-import { router } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { Undo2 } from '@lucide/vue';
+import { computed } from 'vue';
 
 const props = defineProps<{
     archive: ArchiveRecord;
@@ -16,12 +17,15 @@ const props = defineProps<{
 const { formatDate, formatDateTime } = useFormattedDate();
 const { can } = usePermissions();
 
+const form = useForm({});
+const archiveError = computed(() => (form.errors as Record<string, string | undefined>).archive);
+
 function loanState(loan: ArchiveLoan): string {
     if (loan.returned_at) {
         return 'Kembali';
     }
 
-    return loan.due_at < new Date().toISOString().slice(0, 10) ? 'Terlambat' : 'Dipinjam';
+    return loan.due_at < new Date().toLocaleDateString('en-CA') ? 'Terlambat' : 'Dipinjam';
 }
 
 function returnLoan(loan: ArchiveLoan) {
@@ -31,7 +35,7 @@ function returnLoan(loan: ArchiveLoan) {
         return;
     }
 
-    router.patch(route('arsip.loan.return', [letterId, loan.id]), {}, { preserveScroll: true });
+    form.patch(route('arsip.loan.return', [letterId, loan.id]), { preserveScroll: true });
 }
 </script>
 
@@ -40,6 +44,7 @@ function returnLoan(loan: ArchiveLoan) {
         <div>
             <h2 class="text-sm font-medium">Riwayat Peminjaman</h2>
             <p class="text-muted-foreground text-sm">Seluruh peminjaman dan pengembalian arsip.</p>
+            <p v-if="archiveError" class="text-destructive mt-2 text-sm">{{ archiveError }}</p>
         </div>
 
         <ScrollArea class="rounded-lg border">
