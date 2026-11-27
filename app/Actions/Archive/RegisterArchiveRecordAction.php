@@ -27,6 +27,11 @@ class RegisterArchiveRecordAction
             : RefKdKlasifikasi::query()->where('kode', $classificationCode)->first();
 
         $retentionYears = $classification?->retention_years;
+        $retentionAction = 'review';
+
+        if ($classification !== null) {
+            $retentionAction = $classification->retention_action;
+        }
 
         return ArchiveRecord::query()->firstOrCreate(
             ['letter_id' => $letter->id],
@@ -34,7 +39,7 @@ class RegisterArchiveRecordAction
                 'classification_code' => $classificationCode,
                 'classification_name' => $classification?->nama,
                 'retention_years' => $retentionYears,
-                'retention_action' => $classification?->retention_action ?? 'review',
+                'retention_action' => $retentionAction,
                 'retention_until' => $closedAt !== null && $retentionYears !== null
                     ? $closedAt->copy()->addYears($retentionYears)
                     : null,

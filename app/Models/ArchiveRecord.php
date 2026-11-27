@@ -48,11 +48,6 @@ use Illuminate\Support\Carbon;
 class ArchiveRecord extends Model
 {
     /**
-     * @var list<string>
-     */
-    protected $appends = ['lifecycle_status'];
-
-    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -61,7 +56,7 @@ class ArchiveRecord extends Model
     {
         return [
             'retention_years' => 'integer',
-            'retention_until' => 'date',
+            'retention_until' => 'date:Y-m-d',
             'closed_at' => 'datetime',
             'disposed_at' => 'datetime',
         ];
@@ -125,7 +120,7 @@ class ArchiveRecord extends Model
             return 'active';
         }
 
-        return $loan->due_at !== null && $loan->due_at->lt(today())
+        return $loan->due_at->lt(today())
             ? 'overdue'
             : 'loaned';
     }

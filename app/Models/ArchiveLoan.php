@@ -49,7 +49,7 @@ class ArchiveLoan extends Model
     {
         return [
             'borrowed_at' => 'datetime',
-            'due_at' => 'date',
+            'due_at' => 'date:Y-m-d',
             'returned_at' => 'datetime',
         ];
     }

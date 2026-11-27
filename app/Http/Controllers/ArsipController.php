@@ -2,9 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Archive\DisposeArchiveRecordAction;
+use App\Actions\Archive\IssueArchiveLoanAction;
 use App\Actions\Archive\ListArchiveRecordsAction;
+use App\Actions\Archive\ReturnArchiveLoanAction;
+use App\Actions\Archive\UpdateArchiveRecordAction;
+use App\Http\Requests\DisposeArchiveRecordRequest;
+use App\Http\Requests\IssueArchiveLoanRequest;
+use App\Http\Requests\UpdateArchiveRecordRequest;
+use App\Models\ArchiveLoan;
 use App\Models\ArchiveRecord;
 use App\Models\RefKdKlasifikasi;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +32,7 @@ class ArsipController extends Controller
 
         $archives = $list->handle($filters)
             ->paginate(15)
+            ->through(fn (ArchiveRecord $archive): ArchiveRecord => $archive->append('lifecycle_status'))
             ->withQueryString();
 
         return Inertia::render('archive/Index', [
@@ -61,7 +73,8 @@ class ArsipController extends Controller
                 'closedByUser:id,name',
                 'disposedByUser:id,name',
             ])
-            ->firstOrFail();
+            ->firstOrFail()
+            ->append('lifecycle_status');
 
         return Inertia::render('archive/Show', [
             'breadcrumbItems' => [
@@ -74,7 +87,93 @@ class ArsipController extends Controller
                 ],
             ],
             'archive' => fn () => $archive,
+            'borrowers' => fn () => User::query()
+                ->select('id', 'name')
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(),
         ]);
+    }
+
+    /**
+     * Update storage location and box number.
+     */
+    public function updateMetadata(
+        UpdateArchiveRecordRequest $request,
+        string $letter_id,
+        UpdateArchiveRecordAction $action
+    ): RedirectResponse {
+        $action->handle($this->resolveArchive($letter_id), $request->validated(), $request->user());
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Metadata arsip berhasil diperbarui.',
+        ]);
+
+        return to_route('arsip.show', $letter_id);
+    }
+
+    /**
+     * Issue the record to a borrower.
+     */
+    public function storeLoan(
+        IssueArchiveLoanRequest $request,
+        string $letter_id,
+        IssueArchiveLoanAction $action
+    ): RedirectResponse {
+        $validated = $request->validated();
+
+        $action->handle(
+            $this->resolveArchive($letter_id),
+            (int) $validated['borrower_id'],
+            Carbon::parse($validated['due_at']),
+            $validated['purpose'] ?? null,
+            $request->user()
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Peminjaman arsip berhasil dicatat.',
+        ]);
+
+        return to_route('arsip.show', $letter_id);
+    }
+
+    /**
+     * Mark a loan as returned.
+     */
+    public function returnLoan(
+        Request $request,
+        string $letter_id,
+        ArchiveLoan $loan,
+        ReturnArchiveLoanAction $action
+    ): RedirectResponse {
+        $action->handle($this->resolveArchive($letter_id), $loan, $request->user());
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Pengembalian arsip berhasil dicatat.',
+        ]);
+
+        return to_route('arsip.show', $letter_id);
+    }
+
+    /**
+     * Permanently mark the record as disposed without deleting its data.
+     */
+    public function dispose(
+        DisposeArchiveRecordRequest $request,
+        string $letter_id,
+        DisposeArchiveRecordAction $action
+    ): RedirectResponse {
+        $action->handle($this->resolveArchive($letter_id), $request->validated()['note'], $request->user());
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Arsip ditandai sebagai dimusnahkan.',
+        ]);
+
+        return to_route('arsip.show', $letter_id);
     }
 
     /**
@@ -151,7 +250,7 @@ class ArsipController extends Controller
         $query = $list->handle($filters);
 
         $total = (clone $query)->count();
-        $archives = $query->limit(2000)->get();
+        $archives = $query->limit(2000)->get()->each->append('lifecycle_status');
 
         return Inertia::render('archive/Print', [
             'filters' => fn () => $filters,
@@ -160,5 +259,17 @@ class ArsipController extends Controller
             'truncated' => fn () => $total > 2000,
             'printedAt' => fn () => now()->toIso8601String(),
         ]);
+    }
+
+    /**
+     * Resolve a closed record by its letter ULID.
+     */
+    private function resolveArchive(string $letterId): ArchiveRecord
+    {
+        return ArchiveRecord::query()
+            ->whereHas('letter', fn ($query) => $query
+                ->where('letter_id', $letterId)
+                ->where('status', 'close'))
+            ->firstOrFail();
     }
 }

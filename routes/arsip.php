@@ -16,6 +16,22 @@ Route::prefix('archive')->middleware('auth')->group(function () {
         ->middleware('permission:arsip.index')
         ->name('arsip.index');
 
+    Route::patch('/{letter_id}/metadata', [ArsipController::class, 'updateMetadata'])
+        ->middleware('permission:arsip.edit')
+        ->name('arsip.metadata.update');
+
+    Route::post('/{letter_id}/loans', [ArsipController::class, 'storeLoan'])
+        ->middleware('permission:arsip.store')
+        ->name('arsip.loan.store');
+
+    Route::patch('/{letter_id}/loans/{loan}/return', [ArsipController::class, 'returnLoan'])
+        ->middleware('permission:arsip.update')
+        ->name('arsip.loan.return');
+
+    Route::post('/{letter_id}/dispose', [ArsipController::class, 'dispose'])
+        ->middleware('permission:arsip.delete')
+        ->name('arsip.dispose');
+
     Route::get('/{letter_id}', [ArsipController::class, 'show'])
         ->middleware('permission:arsip.show')
         ->name('arsip.show');

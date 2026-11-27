@@ -222,7 +222,7 @@ class MemoController extends Controller
         $user = $request->user();
         $validated = $request->validated();
 
-        $memo = Memo::query()->findOrFail($validated['memo_id']);
+        $memo = Memo::query()->whereKey($validated['memo_id'])->firstOrFail();
         $currentPosition = $user?->currentPosition()?->first();
 
         abort_if(
