@@ -15,6 +15,12 @@ import { CirclePlus, FilePenLine, Search, Settings2 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { shallowRef } from 'vue';
 
+const retentionActionLabels: Record<string, string> = {
+    review: 'Tinjau',
+    destroy: 'Musnah',
+    permanent: 'Permanen',
+};
+
 defineProps<{
     breadcrumbItems: BreadcrumbItem[];
     data: PaginatedData<RefKdKlasifikasi>;
@@ -72,6 +78,7 @@ watchDebounced(
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="min-w-25">Kode</TableHead>
                                     <TableHead class="min-w-65">Nama</TableHead>
+                                    <TableHead class="min-w-40">Retensi</TableHead>
                                     <TableHead class="min-w-31">Status</TableHead>
                                     <TableHead class="w-25 text-center">Action</TableHead>
                                 </TableRow>
@@ -80,6 +87,10 @@ watchDebounced(
                                 <TableRow v-for="value in data.data" :key="value.id">
                                     <TableCell>{{ value.kode }}</TableCell>
                                     <TableCell>{{ value.nama }}</TableCell>
+                                    <TableCell>
+                                        {{ value.retention_years ? `${value.retention_years} tahun` : '-' }}
+                                        <span class="text-muted-foreground block text-xs">{{ retentionActionLabels[value.retention_action] }}</span>
+                                    </TableCell>
                                     <TableCell>
                                         <Badge v-if="value.is_active">Aktif</Badge>
                                         <Badge v-else variant="destructive">Non Aktif</Badge>
@@ -100,7 +111,7 @@ watchDebounced(
                                     </TableCell>
                                 </TableRow>
                                 <TableRow v-if="data.data.length === 0">
-                                    <TableCell colspan="4" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
+                                    <TableCell colspan="5" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>

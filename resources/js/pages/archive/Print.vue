@@ -26,9 +26,7 @@ function printPage() {
         <div class="mb-4 flex items-start justify-between gap-4 print:hidden">
             <div>
                 <h1 class="text-xl font-semibold">Arsip Surat</h1>
-                <p class="text-muted-foreground text-sm">
-                    {{ total }} record · dicetak {{ formatDateTime(printedAt) }}
-                </p>
+                <p class="text-muted-foreground text-sm">{{ total }} record · dicetak {{ formatDateTime(printedAt) }}</p>
             </div>
             <button type="button" class="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm" @click="printPage">
                 <Printer class="size-4" />

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import ArchiveDisposalForm from '@/components/archive/ArchiveDisposalForm.vue';
+import ArchiveLoanForm from '@/components/archive/ArchiveLoanForm.vue';
+import ArchiveLoanHistory from '@/components/archive/ArchiveLoanHistory.vue';
+import ArchiveMetadataForm from '@/components/archive/ArchiveMetadataForm.vue';
 import DialogTimeline from '@/components/DialogTimeline.vue';
 import Heading from '@/components/Heading.vue';
 import LetterAuditTimeline from '@/components/letter/LetterAuditTimeline.vue';
@@ -7,13 +11,12 @@ import LetterMeta from '@/components/letter/LetterMeta.vue';
 import LetterRecipientTable from '@/components/letter/LetterRecipientTable.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormattedDate } from '@/composables/useFormattedDate';
+import { usePermissions } from '@/composables/usePermissions';
 import { useRecipientTimeline } from '@/composables/useRecipientTimeline';
 import AppLayout from '@/layouts/AppLayout.vue';
-import type { ArchiveLifecycleStatus, ArchiveLoan, ArchiveRecord, BreadcrumbItem } from '@/types';
+import type { ArchiveRecord, BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/vue3';
 import { ChevronLeft } from '@lucide/vue';
 import { computed } from 'vue';
@@ -21,12 +24,15 @@ import { computed } from 'vue';
 const props = defineProps<{
     breadcrumbItems: BreadcrumbItem[];
     archive: ArchiveRecord;
+    borrowers: { id: number; name: string }[];
 }>();
 
 const { formatDate, formatDateTime } = useFormattedDate();
+const { can } = usePermissions();
 const { data: timelineData, isOpen: isTimelineOpen, open: openTimeline } = useRecipientTimeline();
 
 const letter = computed(() => props.archive.letter);
+const isDisposed = computed(() => props.archive.lifecycle_status === 'disposed');
 
 const closedAt = computed(() => {
     if (!props.archive.closed_at) {
@@ -37,27 +43,6 @@ const closedAt = computed(() => {
 
     return `${formatDateTime(props.archive.closed_at)}${actor ? ` oleh ${actor}` : ''}`;
 });
-
-function statusLabel(status: ArchiveLifecycleStatus): string {
-    const labels: Record<ArchiveLifecycleStatus, string> = {
-        active: 'Aktif',
-        loaned: 'Dipinjam',
-        overdue: 'Terlambat',
-        disposed: 'Dimusnahkan',
-    };
-
-    return labels[status];
-}
-
-function loanState(loan: ArchiveLoan): string {
-    if (loan.returned_at) {
-        return 'Kembali';
-    }
-
-    const today = new Date().toISOString().slice(0, 10);
-
-    return loan.due_at < today ? 'Terlambat' : 'Dipinjam';
-}
 
 function goBack() {
     router.get(route('arsip.index'));
@@ -149,32 +134,13 @@ function goBack() {
                 <LetterDocs :docs="letter.docs ?? []" />
             </template>
 
-            <section v-if="(archive.loans ?? []).length > 0" class="mt-8">
-                <h2 class="mb-3 text-sm font-medium">Riwayat Peminjaman</h2>
-                <ScrollArea class="rounded-lg border">
-                    <Table>
-                        <TableHeader class="bg-muted/30">
-                            <TableRow class="hover:bg-transparent">
-                                <TableHead class="min-w-40">Peminjam</TableHead>
-                                <TableHead class="min-w-36">Dipinjam</TableHead>
-                                <TableHead class="min-w-32">Jatuh Tempo</TableHead>
-                                <TableHead class="min-w-36">Dikembalikan</TableHead>
-                                <TableHead class="w-28">Status</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <TableRow v-for="loan in archive.loans" :key="loan.id">
-                                <TableCell>{{ loan.borrower?.name ?? '-' }}</TableCell>
-                                <TableCell>{{ formatDateTime(loan.borrowed_at) }}</TableCell>
-                                <TableCell>{{ formatDate(loan.due_at) }}</TableCell>
-                                <TableCell>{{ loan.returned_at ? formatDateTime(loan.returned_at) : '-' }}</TableCell>
-                                <TableCell>{{ loanState(loan) }}</TableCell>
-                            </TableRow>
-                        </TableBody>
-                    </Table>
-                    <ScrollBar orientation="horizontal" />
-                </ScrollArea>
-            </section>
+            <div v-if="!isDisposed" class="mt-8 space-y-8">
+                <ArchiveMetadataForm v-if="can('arsip.edit')" :archive="archive" />
+                <ArchiveLoanForm v-if="can('arsip.store')" :archive="archive" :borrowers="borrowers" />
+                <ArchiveDisposalForm v-if="can('arsip.delete')" :archive="archive" />
+            </div>
+
+            <ArchiveLoanHistory :archive="archive" class="mt-8" />
 
             <LetterAuditTimeline v-if="letter" :activities="letter.activities ?? []" />
         </div>

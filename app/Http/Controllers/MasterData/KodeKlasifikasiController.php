@@ -9,6 +9,7 @@ use App\Models\RefKdKlasifikasi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -21,7 +22,7 @@ class KodeKlasifikasiController extends Controller
     public function index(Request $request): Response
     {
         $data = RefKdKlasifikasi::query()
-            ->select('id', 'kode', 'nama', 'is_active')
+            ->select('id', 'kode', 'nama', 'is_active', 'retention_years', 'retention_action')
             ->when($request->filled('search'), function (Builder $query) use ($request) {
                 $search = $request->input('search');
                 $query->where(function (Builder $q) use ($search) {
@@ -77,6 +78,8 @@ class KodeKlasifikasiController extends Controller
         $validated = $request->validate([
             'kode' => ['required', 'numeric', 'digits:3', 'unique:ref_kode_klasifikasi_arsip,kode'],
             'nama' => ['required', 'string', 'max:255'],
+            'retention_years' => ['nullable', 'integer', 'min:1', 'max:999'],
+            'retention_action' => ['required', Rule::in(RefKdKlasifikasi::RETENTION_ACTIONS)],
         ], [
             'kode.required' => 'Kode klasifikasi wajib diisi.',
             'kode.numeric' => 'Kode klasifikasi harus berupa angka.',
@@ -85,6 +88,11 @@ class KodeKlasifikasiController extends Controller
             'nama.required' => 'Nama klasifikasi wajib diisi.',
             'nama.string' => 'Nama klasifikasi harus berupa teks.',
             'nama.max' => 'Nama klasifikasi maksimal 255 karakter.',
+            'retention_years.integer' => 'Masa retensi harus berupa angka.',
+            'retention_years.min' => 'Masa retensi minimal 1 tahun.',
+            'retention_years.max' => 'Masa retensi maksimal 999 tahun.',
+            'retention_action.required' => 'Tindakan retensi wajib dipilih.',
+            'retention_action.in' => 'Tindakan retensi tidak valid.',
         ]);
 
         try {
@@ -140,12 +148,19 @@ class KodeKlasifikasiController extends Controller
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
             'is_active' => ['required', 'boolean'],
+            'retention_years' => ['nullable', 'integer', 'min:1', 'max:999'],
+            'retention_action' => ['required', Rule::in(RefKdKlasifikasi::RETENTION_ACTIONS)],
         ], [
             'nama.required' => 'Nama klasifikasi wajib diisi.',
             'nama.string' => 'Nama klasifikasi harus berupa teks.',
             'nama.max' => 'Nama klasifikasi maksimal 255 karakter.',
             'is_active.required' => 'Status aktif wajib dipilih.',
             'is_active.boolean' => 'Status aktif tidak valid.',
+            'retention_years.integer' => 'Masa retensi harus berupa angka.',
+            'retention_years.min' => 'Masa retensi minimal 1 tahun.',
+            'retention_years.max' => 'Masa retensi maksimal 999 tahun.',
+            'retention_action.required' => 'Tindakan retensi wajib dipilih.',
+            'retention_action.in' => 'Tindakan retensi tidak valid.',
         ]);
 
         try {
