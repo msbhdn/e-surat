@@ -96,7 +96,7 @@ class ArchiveRecord extends Model
     /**
      * @return BelongsTo<User, $this>
      */
-    public function closedBy(): BelongsTo
+    public function closedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
     }
@@ -104,7 +104,7 @@ class ArchiveRecord extends Model
     /**
      * @return BelongsTo<User, $this>
      */
-    public function disposedBy(): BelongsTo
+    public function disposedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'disposed_by');
     }

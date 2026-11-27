@@ -1,35 +1,51 @@
 <script setup lang="ts">
 import Heading from '@/components/Heading.vue';
 import SmartPagination from '@/components/SmartPagination.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormattedDate } from '@/composables/useFormattedDate';
+import { usePermissions } from '@/composables/usePermissions';
 import { categoryInbox } from '@/data/helpers';
 import AppLayout from '@/layouts/AppLayout.vue';
-import type { BreadcrumbItem, Letter, PaginatedData } from '@/types';
-import { Head, router, usePage } from '@inertiajs/vue3';
-import { Search } from '@lucide/vue';
+import type { ArchiveFilters, ArchiveLifecycleStatus, ArchiveRecord, BreadcrumbItem, PaginatedData } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Download, Printer, Search } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
-import { shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 
-const { formatDate } = useFormattedDate();
-
-defineProps<{
+const props = defineProps<{
     breadcrumbItems: BreadcrumbItem[];
-    letters: PaginatedData<Letter>;
+    archives: PaginatedData<ArchiveRecord>;
+    filters: ArchiveFilters;
 }>();
 
+const { formatDate } = useFormattedDate();
+const { can } = usePermissions();
 const page = usePage();
-const query = new URLSearchParams(page.url.split('?')[1] ?? '');
+const search = shallowRef(props.filters.search);
 
-const search = shallowRef(query.get('search') || '');
+function currentQuery(): Record<string, string> {
+    const params = new URLSearchParams(page.url.split('?')[1] ?? '');
+    const query: Record<string, string> = {};
+
+    params.forEach((value, key) => {
+        if (value !== '') {
+            query[key] = value;
+        }
+    });
+
+    return query;
+}
+
 watchDebounced(
     search,
     () => {
         router.get(
             route('arsip.index'),
-            { search: search.value },
+            { ...currentQuery(), search: search.value },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -43,13 +59,39 @@ watchDebounced(
     },
 );
 
-function getCategoryName(value: string) {
-    const found = categoryInbox.find((cat) => cat.value === value);
-    return found ? found.name : '-';
+const exportUrl = computed(() => {
+    const query = page.url.split('?')[1];
+
+    return route('arsip.export') + (query ? `?${query}` : '');
+});
+
+const printUrl = computed(() => {
+    const query = page.url.split('?')[1];
+
+    return route('arsip.print') + (query ? `?${query}` : '');
+});
+
+function categoryName(value: string): string {
+    return categoryInbox.find((category) => category.value === value)?.name ?? '-';
 }
 
-function goToDetail(letter_id: string) {
-    router.get(route('arsip.show', letter_id));
+function statusLabel(status: ArchiveLifecycleStatus): string {
+    const labels: Record<ArchiveLifecycleStatus, string> = {
+        active: 'Aktif',
+        loaned: 'Dipinjam',
+        overdue: 'Terlambat',
+        disposed: 'Dimusnahkan',
+    };
+
+    return labels[status];
+}
+
+function goToDetail(item: ArchiveRecord) {
+    if (!can('arsip.show') || !item.letter) {
+        return;
+    }
+
+    router.get(route('arsip.show', item.letter.letter_id));
 }
 </script>
 
@@ -59,19 +101,33 @@ function goToDetail(letter_id: string) {
     <AppLayout :breadcrumbs="breadcrumbItems">
         <div class="px-4 py-6">
             <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <Heading class="mb-0!" title="Arsip Surat" description="Arsip surat masuk yang telah ditutup" />
-                <InputGroup class="sm:max-w-62.5">
-                    <InputGroupInput
-                        id="search-archive-letter"
-                        v-model="search"
-                        aria-label="Cari arsip surat"
-                        autocomplete="off"
-                        placeholder="Cari"
-                    />
-                    <InputGroupAddon>
-                        <Search aria-hidden="true" />
-                    </InputGroupAddon>
-                </InputGroup>
+                <Heading class="mb-0!" title="Arsip Surat" description="Pengelolaan arsip surat masuk yang telah ditutup" />
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button as-child variant="outline">
+                        <a :href="exportUrl">
+                            <Download class="size-4" />
+                            CSV
+                        </a>
+                    </Button>
+                    <Button as-child variant="outline">
+                        <a :href="printUrl" target="_blank" rel="noopener">
+                            <Printer class="size-4" />
+                            Cetak
+                        </a>
+                    </Button>
+                    <InputGroup class="sm:max-w-62.5">
+                        <InputGroupInput
+                            id="search-archive-letter"
+                            v-model="search"
+                            aria-label="Cari arsip surat"
+                            autocomplete="off"
+                            placeholder="Cari"
+                        />
+                        <InputGroupAddon>
+                            <Search aria-hidden="true" />
+                        </InputGroupAddon>
+                    </InputGroup>
+                </div>
             </div>
 
             <div class="space-y-6">
@@ -80,40 +136,60 @@ function goToDetail(letter_id: string) {
                         <TableHeader class="bg-muted/30">
                             <TableRow class="hover:bg-transparent">
                                 <TableHead class="min-w-32">Agenda</TableHead>
-                                <TableHead class="min-w-28">Kategori</TableHead>
+                                <TableHead class="min-w-32">Klasifikasi</TableHead>
                                 <TableHead class="min-w-42">Pengirim</TableHead>
-                                <TableHead class="min-w-42">Nomor Surat</TableHead>
                                 <TableHead class="min-w-46">Perihal</TableHead>
                                 <TableHead class="min-w-38">Tanggal Diterima</TableHead>
-                                <TableHead class="w-20">Status</TableHead>
+                                <TableHead class="min-w-34">Retensi Sampai</TableHead>
+                                <TableHead class="min-w-38">Lokasi / Box</TableHead>
+                                <TableHead class="w-28">Status</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             <TableRow
-                                v-for="item in letters.data"
+                                v-for="item in archives.data"
                                 :key="item.id"
-                                tabindex="0"
-                                class="focus-visible:bg-muted/50 cursor-pointer focus-visible:outline-none"
-                                @click="goToDetail(item.letter_id)"
-                                @keydown.enter.prevent="goToDetail(item.letter_id)"
-                                @keydown.space.prevent="goToDetail(item.letter_id)"
+                                :tabindex="can('arsip.show') ? 0 : undefined"
+                                class="focus-visible:bg-muted/50 focus-visible:outline-none"
+                                :class="{ 'cursor-pointer': can('arsip.show') }"
+                                @click="goToDetail(item)"
+                                @keydown.enter.prevent="goToDetail(item)"
+                                @keydown.space.prevent="goToDetail(item)"
                             >
-                                <TableCell class="align-top">{{ item.agenda }}</TableCell>
-                                <TableCell class="align-top">{{ getCategoryName(item.category) }}</TableCell>
-                                <TableCell class="align-top">{{ item.sender }}</TableCell>
-                                <TableCell class="align-top">{{ item.number ?? '-' }}</TableCell>
-                                <TableCell class="align-top">{{ item.subject }}</TableCell>
-                                <TableCell class="align-top">{{ formatDate(item.receipt_date) }}</TableCell>
-                                <TableCell class="align-top">{{ item.status === 'open' ? 'Terbuka' : 'Selesai' }}</TableCell>
+                                <TableCell class="align-top">{{ item.letter?.agenda ?? '-' }}</TableCell>
+                                <TableCell class="align-top">
+                                    <span v-if="item.classification_code">{{ item.classification_code }}</span>
+                                    <span v-else class="text-muted-foreground">-</span>
+                                    <span v-if="item.classification_name" class="text-muted-foreground block text-xs">
+                                        {{ item.classification_name }}
+                                    </span>
+                                </TableCell>
+                                <TableCell class="align-top">{{ item.letter?.sender ?? '-' }}</TableCell>
+                                <TableCell class="align-top">{{ item.letter?.subject ?? '-' }}</TableCell>
+                                <TableCell class="align-top">{{ formatDate(item.letter?.receipt_date) }}</TableCell>
+                                <TableCell class="align-top">
+                                    <span v-if="item.retention_until">{{ formatDate(item.retention_until) }}</span>
+                                    <span v-else class="text-muted-foreground">Perlu ditinjau</span>
+                                </TableCell>
+                                <TableCell class="align-top">
+                                    {{ item.storage_location ?? '-' }}
+                                    <span v-if="item.box_number" class="text-muted-foreground block text-xs">Box {{ item.box_number }}</span>
+                                </TableCell>
+                                <TableCell class="align-top">
+                                    <Badge v-if="item.lifecycle_status === 'disposed'" variant="destructive">Dimusnahkan</Badge>
+                                    <Badge v-else-if="item.lifecycle_status === 'overdue'" variant="destructive">Terlambat</Badge>
+                                    <Badge v-else-if="item.lifecycle_status === 'loaned'" variant="secondary">Dipinjam</Badge>
+                                    <Badge v-else>Aktif</Badge>
+                                </TableCell>
                             </TableRow>
-                            <TableRow v-if="letters.data.length === 0">
-                                <TableCell colspan="7" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
+                            <TableRow v-if="archives.data.length === 0">
+                                <TableCell colspan="8" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>
                     <ScrollBar orientation="horizontal" />
                 </ScrollArea>
-                <SmartPagination :links="letters.links" :total="letters.total" :items-per-page="letters.per_page" class="justify-end" />
+                <SmartPagination :links="archives.links" :total="archives.total" :items-per-page="archives.per_page" class="justify-end" />
             </div>
         </div>
     </AppLayout>

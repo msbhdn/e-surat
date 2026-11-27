@@ -15,11 +15,11 @@ return new class extends Migration
             $table->id();
             $table->foreignId('archive_record_id')->constrained('archive_records')->cascadeOnDelete();
             $table->foreignId('borrower_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->foreignId('issued_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('issued_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('borrowed_at');
             $table->date('due_at');
             $table->timestamp('returned_at')->nullable();
-            $table->foreignId('returned_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('returned_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('purpose')->nullable();
             $table->text('notes')->nullable();
             $table->timestamps();

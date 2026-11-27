@@ -12,11 +12,11 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $archive_record_id
  * @property int|null $borrower_id
- * @property int|null $issued_by
+ * @property int|null $issued_by_user_id
  * @property Carbon $borrowed_at
  * @property Carbon $due_at
  * @property Carbon|null $returned_at
- * @property int|null $returned_by
+ * @property int|null $returned_by_user_id
  * @property string|null $purpose
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -30,11 +30,11 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'archive_record_id',
     'borrower_id',
-    'issued_by',
+    'issued_by_user_id',
     'borrowed_at',
     'due_at',
     'returned_at',
-    'returned_by',
+    'returned_by_user_id',
     'purpose',
     'notes',
 ])]
@@ -75,7 +75,7 @@ class ArchiveLoan extends Model
      */
     public function issuedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'issued_by');
+        return $this->belongsTo(User::class, 'issued_by_user_id');
     }
 
     /**
@@ -83,6 +83,6 @@ class ArchiveLoan extends Model
      */
     public function returnedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'returned_by');
+        return $this->belongsTo(User::class, 'returned_by_user_id');
     }
 }

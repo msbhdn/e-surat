@@ -1,4 +1,7 @@
 export * from './disposition';
+export * from './archive-filters';
+export * from './archive-loan';
+export * from './archive-record';
 export * from './followup';
 export * from './letter';
 export * from './letter-activity';
