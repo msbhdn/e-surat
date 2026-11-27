@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read User|null $senderUser
+ * @property-read ArchiveRecord|null $archiveRecord
  */
 #[Fillable([
     'letter_id',
@@ -100,5 +102,13 @@ class Letter extends Model
     public function senderUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return HasOne<ArchiveRecord, $this>
+     */
+    public function archiveRecord(): HasOne
+    {
+        return $this->hasOne(ArchiveRecord::class);
     }
 }
