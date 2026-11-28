@@ -84,6 +84,6 @@ class StorageLocationController extends Controller
             'message' => 'Lokasi arsip berhasil dihapus.',
         ]);
 
-        return back();
+        return to_route('arsip.index');
     }
 }

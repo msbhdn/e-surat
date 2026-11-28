@@ -36,7 +36,7 @@ it('creates updates and soft deletes a storage location', function () {
         ->assertSessionHasNoErrors();
 
     $this->actingAs($user)->delete(route('arsip.locations.destroy', $location))
-        ->assertRedirect();
+        ->assertRedirect(route('arsip.index'));
     $this->assertSoftDeleted($location);
 });
 
