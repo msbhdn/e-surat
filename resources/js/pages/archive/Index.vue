@@ -20,6 +20,7 @@ import type { ArchiveRecord, BreadcrumbItem, PaginatedData, StorageBox, StorageL
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Download, Pencil, Plus, Printer, Trash2 } from '@lucide/vue';
 import { computed, shallowRef } from 'vue';
+import { toast } from 'vue-sonner';
 
 const props = defineProps<{
     breadcrumbItems: BreadcrumbItem[];
@@ -59,7 +60,12 @@ function deleteLocation() {
         return;
     }
 
-    router.delete(route('arsip.locations.destroy', deleteLocationTarget.value.id), { preserveScroll: true });
+    router.delete(route('arsip.locations.destroy', deleteLocationTarget.value.id), {
+        preserveScroll: true,
+        onError: (errors) => {
+            toast.error(errors.storage_location ?? errors.storage_box ?? 'Gagal menghapus. Silakan periksa isi lokasi/box.');
+        },
+    });
 }
 
 function openRecord(record: ArchiveRecord) {
