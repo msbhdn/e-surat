@@ -31,6 +31,10 @@ it('creates updates and soft deletes a storage location', function () {
         ->assertRedirect();
     expect($location->fresh()->name)->toBe('Ruang Arsip Lantai 3');
 
+    $this->actingAs($user)->patch(route('arsip.locations.update', $location), ['name' => 'Ruang Arsip Lantai 3'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
     $this->actingAs($user)->delete(route('arsip.locations.destroy', $location))
         ->assertRedirect();
     $this->assertSoftDeleted($location);
@@ -53,6 +57,12 @@ it('validates an active unique name and permissions', function () {
 
     $this->actingAs($user)->post(route('arsip.locations.store'), ['name' => 'Ruang 1'])
         ->assertSessionHasErrors('name');
+
+    StorageLocation::where('name', 'Ruang 1')->sole()->delete();
+
+    $this->actingAs($user)->post(route('arsip.locations.store'), ['name' => 'Ruang 1'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
     $this->actingAs(User::factory()->create())
         ->post(route('arsip.locations.store'), ['name' => 'Ruang 2'])
