@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Archive\StorageLocationController;
 use App\Http\Controllers\ArsipController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,18 @@ Route::prefix('archive')->middleware('auth')->group(function () {
     Route::get('/', [ArsipController::class, 'index'])
         ->middleware('permission:arsip.index')
         ->name('arsip.index');
+
+    Route::post('/locations', [StorageLocationController::class, 'store'])
+        ->middleware('permission:arsip.store')
+        ->name('arsip.locations.store');
+
+    Route::patch('/locations/{location}', [StorageLocationController::class, 'update'])
+        ->middleware('permission:arsip.edit')
+        ->name('arsip.locations.update');
+
+    Route::delete('/locations/{location}', [StorageLocationController::class, 'destroy'])
+        ->middleware('permission:arsip.delete')
+        ->name('arsip.locations.destroy');
 
     Route::patch('/{letter_id}/metadata', [ArsipController::class, 'updateMetadata'])
         ->middleware('permission:arsip.edit')
