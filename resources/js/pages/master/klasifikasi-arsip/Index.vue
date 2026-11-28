@@ -11,9 +11,15 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import MasterLayout from '@/layouts/master/Layout.vue';
 import type { BreadcrumbItem, PaginatedData, RefKdKlasifikasi } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { CirclePlus, FilePenLine, Search, Settings2 } from '@lucide/vue';
+import { CirclePlus, Search, Settings2 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { shallowRef } from 'vue';
+
+const retentionActionLabels: Record<string, string> = {
+    review: 'Tinjau',
+    destroy: 'Musnah',
+    permanent: 'Permanen',
+};
 
 defineProps<{
     breadcrumbItems: BreadcrumbItem[];
@@ -72,14 +78,19 @@ watchDebounced(
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="min-w-25">Kode</TableHead>
                                     <TableHead class="min-w-65">Nama</TableHead>
-                                    <TableHead class="min-w-31">Status</TableHead>
-                                    <TableHead class="w-25 text-center">Action</TableHead>
+                                    <TableHead class="min-w-30">Retensi</TableHead>
+                                    <TableHead class="min-w-20">Status</TableHead>
+                                    <TableHead class="w-20 text-center">Action</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 <TableRow v-for="value in data.data" :key="value.id">
                                     <TableCell>{{ value.kode }}</TableCell>
                                     <TableCell>{{ value.nama }}</TableCell>
+                                    <TableCell>
+                                        {{ value.retention_years ? `${value.retention_years} tahun` : '-' }}
+                                        <span class="text-muted-foreground block text-xs">{{ retentionActionLabels[value.retention_action] }}</span>
+                                    </TableCell>
                                     <TableCell>
                                         <Badge v-if="value.is_active">Aktif</Badge>
                                         <Badge v-else variant="destructive">Non Aktif</Badge>
@@ -100,7 +111,7 @@ watchDebounced(
                                     </TableCell>
                                 </TableRow>
                                 <TableRow v-if="data.data.length === 0">
-                                    <TableCell colspan="4" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
+                                    <TableCell colspan="5" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>

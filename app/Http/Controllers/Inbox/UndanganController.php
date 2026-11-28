@@ -45,7 +45,8 @@ class UndanganController extends Controller
             ->with(['activityDispo', 'activityMemo'])
             ->whereHas('letter', function (Builder $query) {
                 $query->where('type', 'in')
-                    ->where('category', '2');
+                    ->where('category', '2')
+                    ->where('status', 'open');
             })
             ->when($request->filled('search'), function (Builder $query) use ($request) {
                 $search = $request->input('search');

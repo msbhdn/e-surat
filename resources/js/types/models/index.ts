@@ -1,4 +1,7 @@
 export * from './disposition';
+export * from './archive-filters';
+export * from './archive-loan';
+export * from './archive-record';
 export * from './followup';
 export * from './letter';
 export * from './letter-activity';
@@ -14,4 +17,6 @@ export * from './position';
 export * from './ref-agenda-surat';
 export * from './ref-kd-klasifikasi';
 export * from './role';
+export * from './storage-box';
+export * from './storage-location';
 export * from './user';

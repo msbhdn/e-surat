@@ -214,7 +214,8 @@ test('CreateFollowupAction and UpdateFollowupAction manipulate followup model', 
 });
 
 test('CloseMemoAction creates the closing memo and closes the letter', function () {
-    $this->actingAs(User::factory()->create());
+    $actor = User::factory()->create();
+    $this->actingAs($actor);
 
     $creator = User::factory()->create();
     $fromPosition = Position::create(['name' => 'Sekretaris', 'is_active' => true]);
@@ -222,22 +223,34 @@ test('CloseMemoAction creates the closing memo and closes the letter', function 
     $letter = makeDashboardLetter($creator->id, ['status' => 'open']);
     $recipient = $letter->recipients()->create([
         'from_user_id' => $creator->id,
-        'from_position_id' => $fromPosition->id,
-        'to_position_id' => $toPosition->id,
+        'from_position_id' => $toPosition->id,
+        'to_position_id' => $fromPosition->id,
         'received_at' => now(),
     ]);
 
-    $memo = (new CloseMemoAction)->handle($creator, $fromPosition, [
-        'letter_id_primary' => $letter->id,
+    $sourceMemo = Memo::create([
+        'letter_id' => $letter->id,
         'letter_recipient_id' => $recipient->id,
-        'to_position_id' => $toPosition->id,
-        'catatan' => 'Surat ditindaklanjuti sampai selesai.',
+        'from_user_id' => $creator->id,
+        'from_position_id' => $toPosition->id,
+        'to_position_id' => $fromPosition->id,
+        'received_at' => now(),
     ]);
+
+    $memo = app(CloseMemoAction::class)->handle(
+        $actor,
+        $fromPosition,
+        $sourceMemo,
+        'Surat ditindaklanjuti sampai selesai.'
+    );
 
     expect($memo)->toBeInstanceOf(Memo::class)
         ->and($memo->letter_id)->toBe($letter->id)
+        ->and($memo->from_position_id)->toBe($fromPosition->id)
         ->and($memo->to_position_id)->toBe($toPosition->id)
-        ->and($letter->fresh()->status)->toBe('close');
+        ->and($memo->instruction)->toBe('Surat ditindaklanjuti sampai selesai.')
+        ->and($letter->fresh()->status)->toBe('close')
+        ->and($letter->fresh()->archiveRecord)->not->toBeNull();
 });
 
 test('CreateDispositionAction writes followup text and attachment rows', function () {
