@@ -33,6 +33,8 @@ class StorageBoxController extends Controller
             ->through(fn (ArchiveRecord $archive): ArchiveRecord => $archive->append('lifecycle_status'))
             ->withQueryString();
 
+        $locationHref = route('arsip.locations.show', $location->id);
+
         return Inertia::render('archive/Box', [
             'breadcrumbItems' => [
                 [
@@ -41,6 +43,7 @@ class StorageBoxController extends Controller
                 ],
                 [
                     'title' => $location->name,
+                    'href' => $locationHref,
                 ],
                 [
                     'title' => $box->code,

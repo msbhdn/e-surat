@@ -51,21 +51,16 @@ function submit() {
 <template>
     <Dialog v-model:open="isOpen">
         <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{{ location ? 'Edit Lokasi Penyimpanan' : 'Tambah Lokasi Penyimpanan' }}</DialogTitle>
+                <DialogDescription>
+                    {{ location ? 'Perbarui nama lokasi penyimpanan arsip.' : 'Buat lokasi penyimpanan arsip baru.' }}
+                </DialogDescription>
+            </DialogHeader>
             <form class="space-y-6" @submit.prevent="submit">
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>{{ location ? 'Edit Lokasi Penyimpanan' : 'Tambah Lokasi Penyimpanan' }}</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            location
-                                ? 'Perbarui nama lokasi penyimpanan arsip.'
-                                : 'Buat lokasi penyimpanan arsip baru, misalnya Ruang Arsip Lantai 2.'
-                        }}
-                    </DialogDescription>
-                </DialogHeader>
-
                 <div class="grid gap-2">
                     <Label for="location-name">Nama Lokasi</Label>
-                    <Input id="location-name" v-model="form.name" autocomplete="off" placeholder="Contoh: Ruang Arsip Lantai 2" />
+                    <Input id="location-name" v-model="form.name" autocomplete="off" placeholder="Contoh: Rak Arsip 1" />
                     <InputError :message="form.errors.name" />
                 </div>
 

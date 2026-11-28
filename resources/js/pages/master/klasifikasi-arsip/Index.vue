@@ -11,7 +11,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import MasterLayout from '@/layouts/master/Layout.vue';
 import type { BreadcrumbItem, PaginatedData, RefKdKlasifikasi } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { CirclePlus, FilePenLine, Search, Settings2 } from '@lucide/vue';
+import { CirclePlus, Search, Settings2 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { shallowRef } from 'vue';
 
@@ -78,9 +78,9 @@ watchDebounced(
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="min-w-25">Kode</TableHead>
                                     <TableHead class="min-w-65">Nama</TableHead>
-                                    <TableHead class="min-w-40">Retensi</TableHead>
-                                    <TableHead class="min-w-31">Status</TableHead>
-                                    <TableHead class="w-25 text-center">Action</TableHead>
+                                    <TableHead class="min-w-30">Retensi</TableHead>
+                                    <TableHead class="min-w-20">Status</TableHead>
+                                    <TableHead class="w-20 text-center">Action</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>

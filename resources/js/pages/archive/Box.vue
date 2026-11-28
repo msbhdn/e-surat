@@ -33,7 +33,7 @@ function openRecord(record: ArchiveRecord) {
     <AppLayout :breadcrumbs="breadcrumbItems">
         <div class="px-4 py-6">
             <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <Heading class="mb-0!" :title="box.code" :description="`Box di ${location.name} · ${archives.total} arsip`" />
+                <Heading class="mb-0!" :title="box.code" :description="`Box di ${location.name}`" />
                 <div class="flex flex-wrap items-center gap-2">
                     <Button as-child variant="outline">
                         <a :href="exportUrl">
@@ -50,6 +50,7 @@ function openRecord(record: ArchiveRecord) {
                 </div>
             </div>
 
+            <p class="text-muted-foreground mb-3 block text-xs">Terdapat {{ archives.total }} arsip</p>
             <ArchiveRecordTable :archives="archives" :show-storage="false" @open="openRecord" />
         </div>
     </AppLayout>

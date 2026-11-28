@@ -1,14 +1,25 @@
 <script setup lang="ts">
 import DatePicker from '@/components/DatePicker.vue';
 import InputError from '@/components/InputError.vue';
+import HeadingSmall from '@/components/HeadingSmall.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Combobox,
+    ComboboxAnchor,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxItemIndicator,
+    ComboboxList,
+    ComboboxTrigger,
+    ComboboxViewport,
+} from '@/components/ui/combobox';
 import type { ArchiveRecord } from '@/types';
 import { useForm } from '@inertiajs/vue3';
 import { getLocalTimeZone, today } from '@internationalized/date';
-import { Loader2, Plus } from '@lucide/vue';
+import { Check, ChevronDown, Loader2, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -26,6 +37,12 @@ const form = useForm({
 
 const archiveError = computed(() => (form.errors as Record<string, string | undefined>).archive);
 
+const selectedBorrowerLabel = computed(() => {
+    const borrower = props.borrowers.find((user) => String(user.id) === form.borrower_id);
+
+    return borrower ? borrower.name : 'Pilih peminjam';
+});
+
 function submit() {
     if (!letterId.value) {
         return;
@@ -40,24 +57,33 @@ function submit() {
 
 <template>
     <section class="space-y-4">
-        <div>
-            <h2 class="text-sm font-medium">Pinjamkan Arsip</h2>
-            <p class="text-muted-foreground text-sm">Catat peminjaman fisik arsip kepada pengguna aktif.</p>
-        </div>
+        <HeadingSmall title="Pinjamkan Arsip" description="Catat peminjaman fisik arsip kepada pengguna aktif." />
 
         <form class="grid gap-4 sm:grid-cols-3" @submit.prevent="submit">
             <div class="grid gap-2">
                 <Label for="borrower_id">Peminjam</Label>
-                <Select v-model="form.borrower_id">
-                    <SelectTrigger id="borrower_id" class="w-full">
-                        <SelectValue placeholder="Pilih peminjam" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem v-for="user in borrowers" :key="user.id" :value="String(user.id)">
-                            {{ user.name }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
+                <Combobox v-model="form.borrower_id">
+                    <ComboboxAnchor as-child>
+                        <ComboboxTrigger as-child>
+                            <Button id="borrower_id" type="button" variant="outline" class="w-full justify-between font-normal">
+                                {{ selectedBorrowerLabel }}
+                                <ChevronDown class="text-muted-foreground" />
+                            </Button>
+                        </ComboboxTrigger>
+                    </ComboboxAnchor>
+                    <ComboboxList align="start" class="w-(--reka-combobox-trigger-width) min-w-(--reka-combobox-trigger-width)">
+                        <ComboboxInput id="borrower-search" placeholder="Cari peminjam..." />
+                        <ComboboxViewport class="max-h-65 w-full min-w-(--reka-combobox-trigger-width) p-1">
+                            <ComboboxEmpty>Peminjam tidak ditemukan.</ComboboxEmpty>
+                            <ComboboxItem v-for="user in borrowers" :key="user.id" :value="String(user.id)">
+                                {{ user.name }}
+                                <ComboboxItemIndicator>
+                                    <Check />
+                                </ComboboxItemIndicator>
+                            </ComboboxItem>
+                        </ComboboxViewport>
+                    </ComboboxList>
+                </Combobox>
                 <InputError :message="form.errors.borrower_id" />
             </div>
 

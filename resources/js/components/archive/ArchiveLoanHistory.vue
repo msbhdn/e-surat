@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadingSmall from '@/components/HeadingSmall.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -41,11 +42,8 @@ function returnLoan(loan: ArchiveLoan) {
 
 <template>
     <section v-if="(archive.loans ?? []).length > 0" class="space-y-4">
-        <div>
-            <h2 class="text-sm font-medium">Riwayat Peminjaman</h2>
-            <p class="text-muted-foreground text-sm">Seluruh peminjaman dan pengembalian arsip.</p>
-            <p v-if="archiveError" class="text-destructive mt-2 text-sm">{{ archiveError }}</p>
-        </div>
+        <HeadingSmall title="Riwayat Peminjaman" description="Seluruh peminjaman dan pengembalian arsip." />
+        <p v-if="archiveError" class="text-destructive text-sm">{{ archiveError }}</p>
 
         <ScrollArea class="rounded-lg border">
             <Table>

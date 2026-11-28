@@ -58,14 +58,13 @@ function submit() {
 <template>
     <Dialog v-model:open="isOpen">
         <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{{ box ? 'Edit Box Arsip' : 'Tambah Box Arsip' }}</DialogTitle>
+                <DialogDescription>
+                    {{ box ? 'Perbarui kode box atau pindahkan box ke lokasi lain.' : 'Buat box atau ordner baru di lokasi ini.' }}
+                </DialogDescription>
+            </DialogHeader>
             <form class="space-y-6" @submit.prevent="submit">
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>{{ box ? 'Edit Box Arsip' : 'Tambah Box Arsip' }}</DialogTitle>
-                    <DialogDescription>
-                        {{ box ? 'Perbarui kode box atau pindahkan box ke lokasi lain.' : 'Buat box atau ordner baru di lokasi ini.' }}
-                    </DialogDescription>
-                </DialogHeader>
-
                 <div class="grid gap-2">
                     <Label for="box-code">Kode Box</Label>
                     <Input id="box-code" v-model="form.code" autocomplete="off" placeholder="Contoh: BOX-07" />

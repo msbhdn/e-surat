@@ -18,7 +18,7 @@ import { usePermissions } from '@/composables/usePermissions';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem, StorageBox, StorageLocation } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Download, Pencil, Plus, Printer, Trash2 } from '@lucide/vue';
+import { Download, Pencil, Plus, Printer, Settings2, Trash2 } from '@lucide/vue';
 import { computed, shallowRef } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -89,37 +89,40 @@ function deleteLocation() {
                 <Heading
                     class="mb-0!"
                     :title="location.name"
-                    :description="`${location.boxes_count ?? 0} box · ${location.records_count ?? 0} arsip`"
+                    :description="`${location.boxes_count ?? 0} box | ${location.records_count ?? 0} arsip`"
                 />
                 <div class="flex flex-wrap items-center gap-2">
-                    <Button v-if="can('arsip.store')" @click="openCreateBox">
-                        <Plus class="size-4" />
-                        Tambah Box
-                    </Button>
                     <Button v-if="can('arsip.edit')" variant="outline" @click="locationDialogOpen = true">
-                        <Pencil class="size-4" />
+                        <Settings2 class="size-4" />
                         Edit Lokasi
                     </Button>
                     <Button v-if="can('arsip.delete')" variant="outline" @click="deleteLocationOpen = true">
                         <Trash2 class="size-4" />
                         Hapus Lokasi
                     </Button>
-                    <Button as-child variant="outline">
-                        <a :href="exportUrl">
-                            <Download class="size-4" />
-                            CSV
-                        </a>
-                    </Button>
-                    <Button as-child variant="outline">
-                        <a :href="printUrl" target="_blank" rel="noopener">
-                            <Printer class="size-4" />
-                            Cetak
-                        </a>
-                    </Button>
                 </div>
             </div>
 
-            <section v-if="boxes.length === 0" class="rounded-lg border border-dashed p-6">
+            <div class="mb-6 flex flex-wrap items-center gap-2">
+                <Button v-if="can('arsip.store') && boxes.length > 0" @click="openCreateBox">
+                    <Plus class="size-4" />
+                    Tambah Box
+                </Button>
+                <Button as-child variant="outline">
+                    <a :href="exportUrl">
+                        <Download class="size-4" />
+                        CSV
+                    </a>
+                </Button>
+                <Button as-child variant="outline">
+                    <a :href="printUrl" target="_blank" rel="noopener">
+                        <Printer class="size-4" />
+                        Cetak
+                    </a>
+                </Button>
+            </div>
+
+            <section v-if="boxes.length === 0" class="border-warning rounded-lg border border-dashed p-6">
                 <h2 class="text-sm font-medium">Belum ada box di lokasi ini</h2>
                 <p class="text-muted-foreground mt-1 text-sm">Tambahkan box atau ordner agar arsip dapat ditempatkan di {{ location.name }}.</p>
                 <Button v-if="can('arsip.store')" class="mt-4" @click="openCreateBox">
@@ -128,7 +131,7 @@ function deleteLocation() {
                 </Button>
             </section>
 
-            <div v-else class="rounded-lg border">
+            <div v-else class="overflow-hidden rounded-lg border">
                 <Table>
                     <TableHeader class="bg-muted/30">
                         <TableRow class="hover:bg-transparent">

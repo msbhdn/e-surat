@@ -3,6 +3,17 @@ import ArchiveRecordTable from '@/components/archive/ArchiveRecordTable.vue';
 import DatePicker from '@/components/DatePicker.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Combobox,
+    ComboboxAnchor,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxItemIndicator,
+    ComboboxList,
+    ComboboxTrigger,
+    ComboboxViewport,
+} from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
@@ -11,7 +22,7 @@ import { categoryInbox, letterReceivedVia, letterSecurityClassification } from '
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { ArchiveClassificationOption, ArchiveFilters, ArchiveLifecycleStatus, ArchiveRecord, BreadcrumbItem, PaginatedData } from '@/types';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Download, Printer, RotateCcw, Search } from '@lucide/vue';
+import { Check, ChevronDown, Download, Printer, RotateCcw, Search } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { computed, nextTick, reactive } from 'vue';
 
@@ -84,6 +95,12 @@ watchDebounced(() => filterState.search, applyFilters, {
     maxWait: 1000,
 });
 
+const classificationLabel = computed(() => {
+    const selected = props.classifications.find((item) => item.kode === filterState.classification);
+
+    return selected ? `${selected.kode} - ${selected.nama}` : 'Semua';
+});
+
 const exportUrl = computed(() => {
     const query = page.url.split('?')[1];
 
@@ -110,7 +127,7 @@ function openRecord(item: ArchiveRecord) {
 
     <AppLayout :breadcrumbs="breadcrumbItems">
         <div class="px-4 py-6">
-            <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <Heading class="mb-0!" title="Semua Arsip" description="Seluruh arsip surat masuk yang telah ditutup" />
                 <div class="flex flex-wrap items-center gap-2">
                     <Button as-child variant="outline">
@@ -125,35 +142,40 @@ function openRecord(item: ArchiveRecord) {
                             Cetak
                         </a>
                     </Button>
-                    <InputGroup class="sm:max-w-62.5">
-                        <InputGroupInput
-                            id="search-archive-letter"
-                            v-model="filterState.search"
-                            aria-label="Cari arsip surat"
-                            autocomplete="off"
-                            placeholder="Cari"
-                        />
-                        <InputGroupAddon>
-                            <Search aria-hidden="true" />
-                        </InputGroupAddon>
-                    </InputGroup>
                 </div>
             </div>
 
-            <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="grid gap-1.5">
                     <Label for="filter-classification" class="text-xs">Klasifikasi</Label>
-                    <Select v-model="filterState.classification" @update:model-value="onFilterChange">
-                        <SelectTrigger id="filter-classification" class="w-full">
-                            <SelectValue placeholder="Semua" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Semua</SelectItem>
-                            <SelectItem v-for="item in classifications" :key="item.kode" :value="item.kode">
-                                {{ item.kode }} — {{ item.nama }}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <Combobox v-model="filterState.classification" @update:model-value="onFilterChange">
+                        <ComboboxAnchor as-child>
+                            <ComboboxTrigger as-child>
+                                <Button id="filter-classification" type="button" variant="outline" class="w-full justify-between font-normal">
+                                    {{ classificationLabel }}
+                                    <ChevronDown class="text-muted-foreground" />
+                                </Button>
+                            </ComboboxTrigger>
+                        </ComboboxAnchor>
+                        <ComboboxList align="start" class="w-(--reka-combobox-trigger-width) min-w-(--reka-combobox-trigger-width)">
+                            <ComboboxInput id="filter-classification-search" placeholder="Cari klasifikasi..." />
+                            <ComboboxViewport class="max-h-65 w-full min-w-(--reka-combobox-trigger-width) p-1">
+                                <ComboboxEmpty>Klasifikasi tidak ditemukan.</ComboboxEmpty>
+                                <ComboboxItem value="all">
+                                    Semua
+                                    <ComboboxItemIndicator>
+                                        <Check />
+                                    </ComboboxItemIndicator>
+                                </ComboboxItem>
+                                <ComboboxItem v-for="item in classifications" :key="item.kode" :value="item.kode">
+                                    {{ item.kode }} - {{ item.nama }}
+                                    <ComboboxItemIndicator>
+                                        <Check />
+                                    </ComboboxItemIndicator>
+                                </ComboboxItem>
+                            </ComboboxViewport>
+                        </ComboboxList>
+                    </Combobox>
                 </div>
 
                 <div class="grid gap-1.5">
@@ -248,6 +270,19 @@ function openRecord(item: ArchiveRecord) {
                     </Button>
                 </div>
             </div>
+
+            <InputGroup class="mb-6 sm:max-w-62.5">
+                <InputGroupInput
+                    id="search-archive-letter"
+                    v-model="filterState.search"
+                    aria-label="Cari arsip surat"
+                    autocomplete="off"
+                    placeholder="Cari"
+                />
+                <InputGroupAddon>
+                    <Search aria-hidden="true" />
+                </InputGroupAddon>
+            </InputGroup>
 
             <ArchiveRecordTable :archives="archives" @open="openRecord" />
         </div>

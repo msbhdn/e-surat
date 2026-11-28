@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
+import HeadingSmall from '@/components/HeadingSmall.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -55,14 +56,12 @@ function submit() {
 
 <template>
     <section class="space-y-4">
-        <div>
-            <h2 class="text-sm font-medium">Pemusnahan Final</h2>
-            <p class="text-muted-foreground text-sm">
-                Data surat, arsip, dan audit tetap tersimpan; status menjadi dimusnahkan dan tidak dapat dipulihkan.
-            </p>
-        </div>
+        <HeadingSmall
+            title="Pemusnahan Final"
+            description="Data surat, arsip, dan audit tetap tersimpan; status dimusnahkan tidak dapat dipulihkan."
+        />
 
-        <p v-if="blockedReason" class="bg-muted/30 rounded-md border p-3 text-sm">{{ blockedReason }}</p>
+        <p v-if="blockedReason" class="bg-warning/10 text-warning rounded-md p-3 text-sm">{{ blockedReason }}</p>
 
         <form class="space-y-4" @submit.prevent="submit">
             <div class="grid gap-2">

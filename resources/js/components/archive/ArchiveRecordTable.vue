@@ -4,11 +4,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormattedDate } from '@/composables/useFormattedDate';
 import { usePermissions } from '@/composables/usePermissions';
 import { categoryInbox } from '@/data/helpers';
 import type { ArchiveLifecycleStatus, ArchiveRecord, PaginatedData } from '@/types';
-import { MapPin } from '@lucide/vue';
+import { Archive } from '@lucide/vue';
 import { computed } from 'vue';
 
 const props = withDefaults(
@@ -28,7 +29,7 @@ const emit = defineEmits<{
     place: [record: ArchiveRecord];
 }>();
 
-const { formatDate } = useFormattedDate();
+const { formatShortDate } = useFormattedDate();
 const { can } = usePermissions();
 
 const statusLabels: Record<ArchiveLifecycleStatus, string> = {
@@ -45,7 +46,7 @@ const statusVariants: Record<ArchiveLifecycleStatus, 'default' | 'destructive' |
     disposed: 'destructive',
 };
 
-const colspan = computed(() => 7 + (props.showStorage ? 1 : 0) + 1 + (props.showPlaceAction ? 1 : 0));
+const colspan = computed(() => 6 + (props.showStorage ? 1 : 0) + (props.showPlaceAction ? 1 : 0));
 
 function categoryName(value: string): string {
     return categoryInbox.find((category) => category.value === value)?.name ?? '-';
@@ -60,20 +61,18 @@ function openRecord(record: ArchiveRecord) {
 
 <template>
     <div class="space-y-6">
-        <ScrollArea class="rounded-lg border">
+        <ScrollArea class="overflow-hidden rounded-lg border">
             <Table>
                 <TableHeader class="bg-muted/30">
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="min-w-32">Agenda</TableHead>
-                        <TableHead class="min-w-32">Klasifikasi</TableHead>
-                        <TableHead class="min-w-42">Pengirim</TableHead>
-                        <TableHead class="min-w-46">Perihal</TableHead>
-                        <TableHead class="min-w-36">Nomor Surat</TableHead>
-                        <TableHead class="min-w-38">Tanggal Diterima</TableHead>
+                        <TableHead class="min-w-35">Agenda</TableHead>
+                        <TableHead class="min-w-45">Pengirim</TableHead>
+                        <TableHead class="min-w-80">Nomor/Perihal</TableHead>
+                        <TableHead class="min-w-34">Tgl Diterima</TableHead>
                         <TableHead class="min-w-34">Retensi Sampai</TableHead>
                         <TableHead v-if="showStorage" class="min-w-38">Lokasi / Box</TableHead>
-                        <TableHead class="w-28">Status</TableHead>
-                        <TableHead v-if="showPlaceAction" class="w-28">Aksi</TableHead>
+                        <TableHead class="min-w-20">Status</TableHead>
+                        <TableHead v-if="showPlaceAction" class="w-20 text-center">Aksi</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -87,23 +86,25 @@ function openRecord(record: ArchiveRecord) {
                         @keydown.enter.prevent="openRecord(item)"
                         @keydown.space.prevent="openRecord(item)"
                     >
-                        <TableCell class="align-top">{{ item.letter?.agenda ?? '-' }}</TableCell>
                         <TableCell class="align-top">
-                            <span v-if="item.classification_code">{{ item.classification_code }}</span>
-                            <span v-else class="text-muted-foreground">-</span>
+                            {{ item.letter?.agenda ?? '-' }}
                             <span v-if="item.classification_name" class="text-muted-foreground block text-xs">
-                                {{ item.classification_name }}
+                                Klasifikasi: {{ item.classification_name }}
                             </span>
                         </TableCell>
                         <TableCell class="align-top">
                             {{ item.letter?.sender ?? '-' }}
-                            <span class="text-muted-foreground block text-xs">{{ categoryName(item.letter?.category ?? '') }}</span>
+                            <span class="text-muted-foreground block text-xs"> Kategori: {{ categoryName(item.letter?.category ?? '') }} </span>
                         </TableCell>
-                        <TableCell class="align-top">{{ item.letter?.subject ?? '-' }}</TableCell>
-                        <TableCell class="align-top">{{ item.letter?.number ?? '-' }}</TableCell>
-                        <TableCell class="align-top">{{ formatDate(item.letter?.receipt_date) }}</TableCell>
                         <TableCell class="align-top">
-                            <span v-if="item.retention_until">{{ formatDate(item.retention_until) }}</span>
+                            <span class="text-muted-foreground block text-xs">
+                                {{ item.letter?.number ?? '-' }}
+                            </span>
+                            {{ item.letter?.subject ?? '-' }}
+                        </TableCell>
+                        <TableCell class="align-top">{{ formatShortDate(item.letter?.receipt_date ?? '') }}</TableCell>
+                        <TableCell class="align-top">
+                            <span v-if="item.retention_until">{{ formatShortDate(item.retention_until) }}</span>
                             <span v-else class="text-muted-foreground">Perlu ditinjau</span>
                         </TableCell>
                         <TableCell v-if="showStorage" class="align-top">
@@ -113,18 +114,26 @@ function openRecord(record: ArchiveRecord) {
                         <TableCell class="align-top">
                             <Badge :variant="statusVariants[item.lifecycle_status]">{{ statusLabels[item.lifecycle_status] }}</Badge>
                         </TableCell>
-                        <TableCell v-if="showPlaceAction" class="align-top">
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                @click.stop="emit('place', item)"
-                                @keydown.enter.stop
-                                @keydown.space.stop
-                            >
-                                <MapPin class="size-4" />
-                                Tempatkan
-                            </Button>
+                        <TableCell v-if="showPlaceAction" class="text-center align-top">
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger>
+                                        <Button
+                                            type="button"
+                                            size="icon-sm"
+                                            variant="outline"
+                                            @click.stop="emit('place', item)"
+                                            @keydown.enter.stop
+                                            @keydown.space.stop
+                                        >
+                                            <Archive />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Tempatkan</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                         </TableCell>
                     </TableRow>
                     <TableRow v-if="archives.data.length === 0">
