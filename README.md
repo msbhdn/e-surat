@@ -14,7 +14,7 @@ _Sistem manajemen surat elektronik untuk instansi pemerintah, perusahaan swasta,
 ![Node](https://img.shields.io/badge/Node-26-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](https://opensource.org/licenses/MIT)
 
-[Ikhtisar](#ikhtisar) • [Fitur](#fitur) • [Memulai](#memulai) • [Arsitektur](#arsitektur) • [Konfigurasi](#konfigurasi) • [Testing](#testing) • [Deployment](#deployment) • [Security](#security) • [Contributors](#contributors)
+[Ikhtisar](#ikhtisar) • [Fitur](#fitur) • [Alur Arsip](#alur-arsip) • [Memulai](#memulai) • [Arsitektur](#arsitektur) • [Konfigurasi](#konfigurasi) • [Testing](#testing) • [Deployment](#deployment) • [Security](#security) • [Contributors](#contributors)
 
 </div>
 
@@ -32,7 +32,7 @@ Alur utama aplikasi:
 1. **Compose** — surat disusun dengan nomor agenda otomatis dari `RefAgendaSurat` dan kode klasifikasi, lalu dikirim ke jabatan penerima.
 2. **Distribusi** — surat masuk utama dan undangan muncul di inbox penerima, lengkap dengan detail surat dan timeline.
 3. **Tindak lanjut** — penerima membuat disposisi atau nota dinas; surat dapat ditutup setelah selesai.
-4. **Arsip** — surat masuk yang sudah ditutup tersedia sebagai arsip baca-saja dengan metadata TNDE dan riwayat audit.
+4. **Arsip** — surat yang ditutup menjadi arsip; arsip ditempatkan ke lokasi/box, dipinjamkan dengan jatuh tempo, dan dimusnahkan mengikuti retensi. Daftar arsip mendukung filter, ekspor CSV, dan cetak; detailnya memuat metadata TNDE serta riwayat audit.
 
 Notifikasi menghubungkan seluruh alur tersebut: setiap surat, disposisi, dan nota dinas baru dapat dikirim ke pusat notifikasi, web push, email, dan Telegram sesuai feature gate environment.
 
@@ -42,7 +42,9 @@ Notifikasi menghubungkan seluruh alur tersebut: setiap surat, disposisi, dan not
 - **Kotak masuk** — surat masuk utama dan undangan dengan pencarian, filter status baca, pagination, detail surat, dan timeline penerima. Membuka surat menandai `read_at` item.
 - **Disposisi** — disposisi per surat, termasuk disposisi khusus per pengguna, dengan catatan, follow-up, dan timeline.
 - **Nota dinas** — pembuatan nota, penutupan surat (`close`), catatan, dan timeline.
-- **Arsip** — surat masuk berstatus `close` (baca-saja), pencarian, metadata TNDE, riwayat audit, dan lampiran privat.
+- **Arsip** — surat tertutup menjadi arsip dengan metadata TNDE, lampiran privat, dan riwayat audit. Ringkasan penyimpanan, daftar arsip dengan filter/pencarian, ekspor CSV, dan cetak tersedia dari modul arsip.
+- **Penyimpanan arsip** — lokasi dan box hierarkis; arsip yang belum ditempatkan tampil di ringkasan; pemindahan arsip ke box dicatat di audit; box dapat dipindah lokasi dan tidak dapat dihapus selama masih berisi arsip.
+- **Peminjaman & retensi** — pinjaman kepada pengguna aktif dengan jatuh tempo, status aktif/dipinjam/terlambat/dimusnahkan, pengembalian, dan riwayat. Pemusnahan hanya dapat dilakukan setelah retensi terpenuhi, tanpa pinjaman aktif, dan bukan retensi permanen; data arsip tidak dihapus.
 - **Notifikasi** — pusat notifikasi (bell + riwayat) untuk surat masuk/undangan, disposisi, dan nota dinas. Kanal database, web push, email, dan Telegram; klasifikasi SR/R/T hanya database + web push. Status baca notifikasi dan item disinkronkan dua arah, dan tautan eksternal melewati endpoint `notifications.open`.
 - **Master data** — pengguna, jabatan, role & permission, kode klasifikasi arsip, dan follow-up.
 - **Dashboard** — statistik ringkas dan chart.
@@ -79,23 +81,32 @@ flowchart LR
 ```
 
 - **Route modular** — `routes/web.php` memuat `memo.php`, `disposition.php`, `inbox.php`, `arsip.php`, `master.php`, `notifications.php`, dan `settings.php`. Otorisasi sepenuhnya lewat middleware per-route, tanpa Policy.
-- **Action layer** — operasi tulis inti (surat + nomor agenda + penerima + dokumen, disposisi, nota dinas) dibungkus `DB::transaction`.
+- **Action layer** — operasi tulis inti (surat + nomor agenda + penerima + dokumen, disposisi, nota dinas, registrasi/penempatan/peminjaman/pemusnahan arsip) dibungkus `DB::transaction`.
 - **Inertia props** — controller mengembalikan props bertipe; daftar memakai `paginate(15)->withQueryString()` dan pencarian `whereLike`.
 - **Tipe bersama** — `resources/js/types/models/*` harus diperbarui bersamaan dengan props backend, jika tidak `npm run types:check` gagal.
 - **Feature gate** — fitur opsional (`email`, `telegram`, `webpush`) dipilih per environment lewat `COMPANY_FEATURES`; fitur yang tidak aktif mati secara fail-closed.
 
 ## Modul & Akses
 
-| Modul                  | Route file          | Permission                                                                                                 |
-| ---------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Surat (compose & sent) | `web.php`           | `compose.create`, `compose.store`, `sent.index`, `sent.show`, `sent.edit`, `sent.update`                   |
-| Kotak masuk            | `inbox.php`         | `primary.index`, `primary.show`, `undangan.index`, `undangan.show`                                         |
-| Notifikasi             | `notifications.php` | Cukup `auth`; data dibatasi ke notifikasi milik user                                                       |
-| Nota dinas             | `memo.php`          | `memo.index`, `memo.show`, `memo.create`, `memo.store`, `memo.close`                                       |
-| Disposisi              | `disposition.php`   | `disposition.index`, `disposition.show`, `disposition.create`, `disposition.store`                         |
-| Arsip                  | `arsip.php`         | `arsip.index`, `arsip.show`                                                                                |
-| Master data            | `master.php`        | `master.pengguna`, `master.jabatan`, `master.klasifikasi`, `master.followup`; index `wpermission:master.*` |
-| Settings               | `settings.php`      | Cukup `auth`; update password memakai `RequirePassword` dan throttle `6,1`                                 |
+| Modul                  | Route file          | Permission                                                                                                                   |
+| ---------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Surat (compose & sent) | `web.php`           | `compose.create`, `compose.store`, `sent.index`, `sent.show`, `sent.edit`, `sent.update`                                     |
+| Kotak masuk            | `inbox.php`         | `primary.index`, `primary.show`, `undangan.index`, `undangan.show`                                                           |
+| Notifikasi             | `notifications.php` | Cukup `auth`; data dibatasi ke notifikasi milik user                                                                         |
+| Nota dinas             | `memo.php`          | `memo.index`, `memo.show`, `memo.create`, `memo.store`, `memo.close`                                                         |
+| Disposisi              | `disposition.php`   | `disposition.index`, `disposition.show`, `disposition.create`, `disposition.store`                                           |
+| Arsip                  | `arsip.php`         | `arsip.index`, `arsip.show`, `arsip.store`, `arsip.edit`, `arsip.update`, `arsip.delete`; ekspor/cetak memakai `arsip.index` |
+| Master data            | `master.php`        | `master.pengguna`, `master.jabatan`, `master.klasifikasi`, `master.followup`; index `wpermission:master.*`                   |
+| Settings               | `settings.php`      | Cukup `auth`; update password memakai `RequirePassword` dan throttle `6,1`                                                   |
+
+### Alur Arsip
+
+1. **Registrasi** — saat nota dinas penutupan diproses, `CloseMemoAction` menutup surat dan `RegisterArchiveRecordAction` membuat snapshot arsip: kode/nama klasifikasi dari agenda, tahun dan aksi retensi, `closed_at`/`closed_by`, serta `retention_until`. Untuk surat lama yang sudah `close`, jalankan `php artisan archive:backfill` (pakai `--dry-run` untuk pratinjau); backfill tidak menebak tanggal penutupan.
+2. **Penyimpanan** — `/archive` menampilkan lokasi, box, dan daftar arsip belum ditempatkan. Lokasi dan box dikelola dari UI; kode box unik per lokasi. Penempatan atau pemindahan arsip ke box dilakukan dari detail arsip dan tercatat di riwayat aktivitas surat. Box yang masih berisi arsip dan lokasi yang masih memiliki box tidak dapat dihapus; penghapusan memakai soft delete.
+3. **Peminjaman** — arsip dipinjamkan kepada pengguna aktif dengan tanggal jatuh tempo hari ini atau setelahnya. Satu arsip hanya boleh memiliki satu pinjaman aktif. Pengembalian mencatat waktu dan petugas. Status lifecycle: `active`, `loaned`, `overdue`, dan `disposed`.
+4. **Retensi & pemusnahan** — arsip dengan retensi permanen tidak dapat dimusnahkan. Pemusnahan memerlukan tanggal retensi yang sudah lewat, tidak ada pinjaman aktif, dan catatan pemusnahan; data arsip tetap disimpan dengan `disposed_at`, `disposed_by`, dan catatan.
+5. **Daftar, filter, dan ekspor** — `/archive/records` menampilkan arsip default surat masuk. Filter allow-list mencakup pencarian agenda/pengirim/nomor/perihal, kategori, klasifikasi, sifat surat, sumber penerimaan, tahun, rentang tanggal, dan status. Halaman lokasi/box dan daftar arsip belum ditempatkan memuat semua arah surat. Ekspor CSV dan cetak mengikuti filter aktif; cetak dibatasi 2.000 baris.
+6. **Izin** — baca daftar, detail, penyimpanan, ekspor, dan cetak memakai `arsip.index`/`arsip.show`; membuat lokasi/box dan mencatat pinjaman memakai `arsip.store`; mengubah lokasi/box dan memindahkan arsip memakai `arsip.edit`; mengembalikan pinjaman memakai `arsip.update`; menghapus lokasi/box dan memusnahkan arsip memakai `arsip.delete`.
 
 ## Struktur Proyek
 
@@ -103,7 +114,7 @@ flowchart LR
 .
 ├── .github/              # Workflow CI, Dependabot, template issue/PR
 ├── app/
-│   ├── Actions/          # Logika bisnis per domain: Letter, Memo, Disposition, Notification, MasterData, …
+│   ├── Actions/          # Logika bisnis per domain: Letter, Memo, Disposition, Archive, Notification, MasterData, …
 │   ├── Http/             # Controller, FormRequest, middleware
 │   ├── Models/           # Eloquent (tabel berbahasa Indonesia)
 │   ├── Notifications/    # InboxItemNotification + channel Telegram
@@ -217,7 +228,7 @@ composer test                                 # lint + PHPStan + Pest
 composer ci:check                             # yang dijalankan CI
 ```
 
-Cakupan saat ini: auth, settings, dashboard, pusat notifikasi (termasuk sinkronisasi read state dan tautan eksternal), cache badge inbox, dan cache permission. Domain inti e-surat (surat, nota dinas, disposisi, arsip, master data) masih minim test — tambahkan Feature test saat mengubah alur tersebut.
+Cakupan saat ini: auth, settings, dashboard, pusat notifikasi (termasuk sinkronisasi read state dan tautan eksternal), cache badge inbox, cache permission, dan modul arsip (registrasi, backfill, penyimpanan lokasi/box, peminjaman, pemusnahan, filter, ekspor/cetak, serta izin). Domain inti lain (surat, nota dinas, disposisi, master data) masih minim test — tambahkan Feature test saat mengubah alur tersebut.
 
 ## Deployment
 
