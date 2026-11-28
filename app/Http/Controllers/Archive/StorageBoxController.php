@@ -4,17 +4,54 @@ namespace App\Http\Controllers\Archive;
 
 use App\Actions\Archive\CreateStorageBoxAction;
 use App\Actions\Archive\DeleteStorageBoxAction;
+use App\Actions\Archive\ListArchiveRecordsAction;
 use App\Actions\Archive\UpdateStorageBoxAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreStorageBoxRequest;
 use App\Http\Requests\UpdateStorageBoxRequest;
+use App\Models\ArchiveRecord;
 use App\Models\StorageBox;
 use App\Models\StorageLocation;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class StorageBoxController extends Controller
 {
+    /**
+     * Display a box with its archive records.
+     */
+    public function show(
+        StorageLocation $location,
+        StorageBox $box,
+        ListArchiveRecordsAction $list
+    ): Response {
+        abort_if($box->storage_location_id !== $location->id, 404);
+
+        $archives = $list->handle(['storage_box_id' => $box->id])
+            ->paginate(15)
+            ->through(fn (ArchiveRecord $archive): ArchiveRecord => $archive->append('lifecycle_status'))
+            ->withQueryString();
+
+        return Inertia::render('archive/Box', [
+            'breadcrumbItems' => [
+                [
+                    'title' => 'Arsip Surat',
+                    'route' => 'arsip.index',
+                ],
+                [
+                    'title' => $location->name,
+                ],
+                [
+                    'title' => $box->code,
+                ],
+            ],
+            'location' => fn () => $location,
+            'box' => fn () => $box,
+            'archives' => fn () => $archives,
+        ]);
+    }
+
     /**
      * Store a new box inside a location.
      */
@@ -44,19 +81,16 @@ class StorageBoxController extends Controller
     ): RedirectResponse {
         abort_if($box->storage_location_id !== $location->id, 404);
 
-        $action->handle(
-            $box,
-            StorageLocation::findOrFail($request->validated('storage_location_id')),
-            $request->validated('code'),
-        );
+        $target = StorageLocation::findOrFail($request->validated('storage_location_id'));
+
+        $action->handle($box, $target, $request->validated('code'));
 
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Box arsip berhasil diperbarui.',
         ]);
 
-        // shortcut: back() until arsip.boxes.show exists (Task 5); then redirect to [$target, $locked]
-        return back();
+        return to_route('arsip.boxes.show', [$target, $box]);
     }
 
     /**

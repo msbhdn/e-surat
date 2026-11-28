@@ -118,7 +118,7 @@ it('runs the closed letter through archive loan, overdue, return, and disposal',
         ->assertInertia(fn (Assert $page) => $page->has('sent.data', 0));
 
     $this->actingAs($archivist)
-        ->get(route('arsip.index'))
+        ->get(route('arsip.records'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('archives.data', 1)

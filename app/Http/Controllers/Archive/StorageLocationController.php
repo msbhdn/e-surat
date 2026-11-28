@@ -11,9 +11,34 @@ use App\Http\Requests\UpdateStorageLocationRequest;
 use App\Models\StorageLocation;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class StorageLocationController extends Controller
 {
+    /**
+     * Display a location with its boxes.
+     */
+    public function show(StorageLocation $location): Response
+    {
+        return Inertia::render('archive/Location', [
+            'breadcrumbItems' => [
+                [
+                    'title' => 'Arsip Surat',
+                    'route' => 'arsip.index',
+                ],
+                [
+                    'title' => $location->name,
+                ],
+            ],
+            'location' => fn () => $location->loadCount(['boxes', 'records'])
+                ->load(['boxes' => fn ($query) => $query->withCount('records')->orderBy('code')]),
+            'locations' => fn () => StorageLocation::query()
+                ->withCount('boxes')
+                ->orderBy('name')
+                ->get(),
+        ]);
+    }
+
     /**
      * Store a new storage location.
      */

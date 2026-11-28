@@ -68,7 +68,7 @@ it('moves a box to another location and keeps its records attached', function ()
     $this->actingAs($user)->patch(route('arsip.boxes.update', [$from, $box]), [
         'code' => 'BOX-9',
         'storage_location_id' => $to->id,
-    ])->assertRedirect();
+    ])->assertRedirect(route('arsip.boxes.show', [$to, $box]));
 
     $box->refresh();
     expect($box->storage_location_id)->toBe($to->id)

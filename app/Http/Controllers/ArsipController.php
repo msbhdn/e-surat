@@ -17,6 +17,7 @@ use App\Models\StorageBox;
 use App\Models\StorageLocation;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,16 +27,29 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ArsipController extends Controller
 {
     /**
-     * Display a listing of closed archive records.
+     * Display the archive storage overview.
      */
-    public function index(Request $request, ListArchiveRecordsAction $list): Response
+    public function index(ListArchiveRecordsAction $list): Response
     {
-        return $this->renderArchiveListing('archive/Index', [
-            [
-                'title' => 'Arsip Surat',
-                'route' => 'arsip.index',
+        $unplaced = $list->handle(['unboxed' => true])
+            ->paginate(15)
+            ->through(fn (ArchiveRecord $archive): ArchiveRecord => $archive->append('lifecycle_status'))
+            ->withQueryString();
+
+        return Inertia::render('archive/Index', [
+            'breadcrumbItems' => [
+                [
+                    'title' => 'Arsip Surat',
+                    'route' => 'arsip.index',
+                ],
             ],
-        ], $request, $list);
+            'locations' => fn () => StorageLocation::query()
+                ->withCount(['boxes', 'records'])
+                ->orderBy('name')
+                ->get(),
+            'unplaced' => fn () => $unplaced,
+            'boxOptions' => fn () => $this->storageBoxes(),
+        ]);
     }
 
     /**
@@ -72,6 +86,7 @@ class ArsipController extends Controller
                 'loans.issuedBy:id,name',
                 'loans.returnedBy:id,name',
                 'activeLoan.borrower:id,name',
+                'storageBox.location:id,name',
                 'closedByUser:id,name',
                 'disposedByUser:id,name',
             ])
@@ -94,6 +109,7 @@ class ArsipController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(),
+            'boxes' => fn () => $this->storageBoxes(),
         ]);
     }
 
@@ -293,6 +309,17 @@ class ArsipController extends Controller
                 ->orderBy('kode')
                 ->get(),
         ]);
+    }
+
+    /**
+     * @return Collection<int, StorageBox>
+     */
+    private function storageBoxes(): Collection
+    {
+        return StorageBox::query()
+            ->with('location:id,name')
+            ->orderBy('code')
+            ->get();
     }
 
     /**

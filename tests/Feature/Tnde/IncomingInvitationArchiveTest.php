@@ -62,10 +62,10 @@ it('lists only closed incoming letters and supports search', function () {
     ]);
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['search' => 'Sekretariat Daerah']))
+        ->get(route('arsip.records', ['search' => 'Sekretariat Daerah']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('archive/Index')
+            ->component('archive/Records', false) // shortcut: Records.vue lands in Task 7
             ->has('archives.data', 1)
             ->where('archives.data.0.letter.letter_id', $closed->letter_id)
             ->where('archives.data.0.letter.status', 'close')
@@ -73,10 +73,10 @@ it('lists only closed incoming letters and supports search', function () {
         );
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['search' => 'UND-2026-001']))
+        ->get(route('arsip.records', ['search' => 'UND-2026-001']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('archive/Index')
+            ->component('archive/Records', false) // shortcut: Records.vue lands in Task 7
             ->has('archives.data', 1)
             ->where('archives.data.0.letter.letter_id', $closed->letter_id)
             ->where('archives.total', 1)

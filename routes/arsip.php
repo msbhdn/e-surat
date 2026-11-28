@@ -22,6 +22,14 @@ Route::prefix('archive')->middleware('auth')->group(function () {
         ->middleware('permission:arsip.index')
         ->name('arsip.records');
 
+    Route::get('/locations/{location}', [StorageLocationController::class, 'show'])
+        ->middleware('permission:arsip.index')
+        ->name('arsip.locations.show');
+
+    Route::get('/locations/{location}/boxes/{box}', [StorageBoxController::class, 'show'])
+        ->middleware('permission:arsip.index')
+        ->name('arsip.boxes.show');
+
     Route::post('/locations', [StorageLocationController::class, 'store'])
         ->middleware('permission:arsip.store')
         ->name('arsip.locations.store');
