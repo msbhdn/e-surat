@@ -301,7 +301,18 @@ class ArsipController extends Controller
     private function scopeLabel(array $filters): ?string
     {
         if ($filters['storage_box_id'] !== null) {
-            return StorageBox::query()->whereKey($filters['storage_box_id'])->value('code');
+            $box = StorageBox::query()
+                ->with('location:id,name')
+                ->whereKey($filters['storage_box_id'])
+                ->first();
+
+            if ($box === null) {
+                return null;
+            }
+
+            return $box->location === null
+                ? $box->code
+                : $box->location->name.' / '.$box->code;
         }
 
         if ($filters['storage_location_id'] !== null) {

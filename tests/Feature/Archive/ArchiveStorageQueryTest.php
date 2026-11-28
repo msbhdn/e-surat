@@ -2,6 +2,7 @@
 
 use App\Actions\Archive\ListArchiveRecordsAction;
 use App\Actions\Archive\RegisterArchiveRecordAction;
+use App\Actions\Archive\UpdateArchiveRecordAction;
 use App\Models\ArchiveRecord;
 use App\Models\Letter;
 use App\Models\LetterActivity;
@@ -10,6 +11,7 @@ use App\Models\StorageLocation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 
@@ -118,6 +120,23 @@ it('rejects an unknown or non-integer storage box id', function () {
     expect($record->fresh()->storage_box_id)->toBeNull();
 });
 
+it('rejects a soft-deleted box inside the update action', function () {
+    $user = storageQueryUserWith('arsip.edit');
+    $location = StorageLocation::create(['name' => 'Ruang 1']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-1']);
+    $record = storageQueryRecord();
+    $box->delete();
+
+    try {
+        app(UpdateArchiveRecordAction::class)->handle($record, ['storage_box_id' => $box->id], $user);
+        $this->fail('The action accepted a soft-deleted box.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('storage_box_id');
+    }
+
+    expect($record->fresh()->storage_box_id)->toBeNull();
+});
+
 it('scopes CSV and print to a location or box without leaking other records', function () {
     $user = storageQueryUserWith('arsip.index');
     [$locationA, $boxA, $recordA] = storageQueryPlacement('Ruang A', 'BOX-A');
@@ -129,6 +148,14 @@ it('scopes CSV and print to a location or box without leaking other records', fu
         ->and($csv)->not->toContain($recordB->letter->agenda)
         ->and($csv)->toContain('Ruang A')
         ->and($csv)->toContain('BOX-A');
+
+    $this->actingAs($user)->get(route('arsip.print', ['storage_box_id' => $boxA->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('archive/Print')
+            ->has('archives', 1)
+            ->where('archives.0.id', $recordA->id)
+            ->where('scopeLabel', 'Ruang A / BOX-A')
+        );
 
     $this->actingAs($user)->get(route('arsip.print', ['storage_location_id' => $locationB->id]))
         ->assertInertia(fn (Assert $page) => $page
