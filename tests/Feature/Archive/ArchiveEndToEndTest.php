@@ -9,6 +9,8 @@ use App\Models\LetterRecipient;
 use App\Models\Memo;
 use App\Models\Position;
 use App\Models\RefKdKlasifikasi;
+use App\Models\StorageBox;
+use App\Models\StorageLocation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -198,9 +200,12 @@ it('runs the closed letter through archive loan, overdue, return, and disposal',
             ->where('archive.disposal_note', 'Musnah sesuai jadwal retensi.')
         );
 
+    $location = StorageLocation::create(['name' => 'Ruang Arsip']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-99']);
+
     $this->actingAs($archivist)
-        ->patch(route('arsip.metadata.update', $letter->letter_id), ['box_number' => 'BOX-99'])
+        ->patch(route('arsip.metadata.update', $letter->letter_id), ['storage_box_id' => $box->id])
         ->assertSessionHasErrors('archive');
 
-    expect($record->fresh()->box_number)->toBeNull();
+    expect($record->fresh()->storage_box_id)->toBeNull();
 });
