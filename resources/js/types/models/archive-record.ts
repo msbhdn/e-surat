@@ -1,6 +1,7 @@
 import type { RetentionAction } from './ref-kd-klasifikasi';
 import type { ArchiveLoan } from './archive-loan';
 import type { Letter } from './letter';
+import type { StorageBox } from './storage-box';
 import type { User } from './user';
 
 export type ArchiveLifecycleStatus = 'active' | 'loaned' | 'overdue' | 'disposed';
@@ -15,8 +16,10 @@ export interface ArchiveRecord {
     retention_until: string | null;
     closed_at: string | null;
     closed_by: number | null;
-    storage_location: string | null;
-    box_number: string | null;
+    storage_box_id: number | null;
+    // Legacy columns dropped in Task 1; Task 7 removes these two fields together with their last page usages.
+    storage_location?: string | null;
+    box_number?: string | null;
     disposed_at: string | null;
     disposed_by: number | null;
     disposal_note: string | null;
@@ -25,6 +28,7 @@ export interface ArchiveRecord {
     updated_at: string;
 
     // Relationships
+    storage_box?: StorageBox | null;
     letter?: Letter;
     loans?: ArchiveLoan[];
     active_loan?: ArchiveLoan | null;

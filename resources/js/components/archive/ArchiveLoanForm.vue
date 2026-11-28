@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DatePicker from '@/components/DatePicker.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { ArchiveRecord } from '@/types';
 import { useForm } from '@inertiajs/vue3';
+import { getLocalTimeZone, today } from '@internationalized/date';
 import { Loader2, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 
@@ -15,11 +17,10 @@ const props = defineProps<{
 }>();
 
 const letterId = computed(() => props.archive.letter?.letter_id);
-const today = new Date().toLocaleDateString('en-CA');
 
 const form = useForm({
     borrower_id: '',
-    due_at: '',
+    due_at: null as string | null,
     purpose: '',
 });
 
@@ -62,7 +63,7 @@ function submit() {
 
             <div class="grid gap-2">
                 <Label for="due_at">Jatuh Tempo</Label>
-                <Input id="due_at" v-model="form.due_at" type="date" :min="today" />
+                <DatePicker id="due_at" v-model="form.due_at" :min-value="today(getLocalTimeZone())" />
                 <InputError :message="form.errors.due_at" />
             </div>
 

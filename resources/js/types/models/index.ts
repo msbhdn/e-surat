@@ -17,4 +17,6 @@ export * from './position';
 export * from './ref-agenda-surat';
 export * from './ref-kd-klasifikasi';
 export * from './role';
+export * from './storage-box';
+export * from './storage-location';
 export * from './user';

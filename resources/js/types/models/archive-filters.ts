@@ -16,6 +16,8 @@ export interface ArchiveFilters {
     date_from: string | null;
     date_to: string | null;
     status: ArchiveLifecycleStatus | null;
+    storage_location_id: number | null;
+    storage_box_id: number | null;
 }
 
 export interface ArchiveClassificationOption {
