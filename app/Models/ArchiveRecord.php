@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $letter_id
+ * @property int|null $storage_box_id
  * @property string|null $classification_code
  * @property string|null $classification_name
  * @property int|null $retention_years
@@ -19,8 +20,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $retention_until
  * @property Carbon|null $closed_at
  * @property int|null $closed_by
- * @property string|null $storage_location
- * @property string|null $box_number
  * @property Carbon|null $disposed_at
  * @property int|null $disposed_by
  * @property string|null $disposal_note
@@ -28,10 +27,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read string $lifecycle_status
  * @property-read Letter|null $letter
+ * @property-read StorageBox|null $storageBox
  * @property-read ArchiveLoan|null $activeLoan
  */
 #[Fillable([
     'letter_id',
+    'storage_box_id',
     'classification_code',
     'classification_name',
     'retention_years',
@@ -39,8 +40,6 @@ use Illuminate\Support\Carbon;
     'retention_until',
     'closed_at',
     'closed_by',
-    'storage_location',
-    'box_number',
     'disposed_at',
     'disposed_by',
     'disposal_note',
@@ -68,6 +67,14 @@ class ArchiveRecord extends Model
     public function letter(): BelongsTo
     {
         return $this->belongsTo(Letter::class);
+    }
+
+    /**
+     * @return BelongsTo<StorageBox, $this>
+     */
+    public function storageBox(): BelongsTo
+    {
+        return $this->belongsTo(StorageBox::class);
     }
 
     /**
