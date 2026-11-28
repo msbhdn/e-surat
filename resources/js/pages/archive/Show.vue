@@ -2,7 +2,7 @@
 import ArchiveDisposalForm from '@/components/archive/ArchiveDisposalForm.vue';
 import ArchiveLoanForm from '@/components/archive/ArchiveLoanForm.vue';
 import ArchiveLoanHistory from '@/components/archive/ArchiveLoanHistory.vue';
-import ArchiveMetadataForm from '@/components/archive/ArchiveMetadataForm.vue';
+import ArchiveStorageForm from '@/components/archive/ArchiveStorageForm.vue';
 import DialogTimeline from '@/components/DialogTimeline.vue';
 import Heading from '@/components/Heading.vue';
 import LetterAuditTimeline from '@/components/letter/LetterAuditTimeline.vue';
@@ -16,7 +16,7 @@ import { useFormattedDate } from '@/composables/useFormattedDate';
 import { usePermissions } from '@/composables/usePermissions';
 import { useRecipientTimeline } from '@/composables/useRecipientTimeline';
 import AppLayout from '@/layouts/AppLayout.vue';
-import type { ArchiveRecord, BreadcrumbItem } from '@/types';
+import type { ArchiveRecord, BreadcrumbItem, StorageBox } from '@/types';
 import { Head, router } from '@inertiajs/vue3';
 import { ChevronLeft } from '@lucide/vue';
 import { computed } from 'vue';
@@ -25,6 +25,7 @@ const props = defineProps<{
     breadcrumbItems: BreadcrumbItem[];
     archive: ArchiveRecord;
     borrowers: { id: number; name: string }[];
+    boxes: StorageBox[];
 }>();
 
 const { formatDate, formatDateTime } = useFormattedDate();
@@ -78,7 +79,7 @@ function goBack() {
                                 variant="outline"
                                 size="icon"
                                 class="cursor-pointer rounded-full"
-                                aria-label="Kembali ke daftar arsip surat"
+                                aria-label="Kembali ke halaman arsip surat"
                                 @click="goBack"
                             >
                                 <ChevronLeft class="size-5" />
@@ -114,11 +115,11 @@ function goBack() {
                 </div>
                 <div>
                     <dt class="text-muted-foreground">Lokasi</dt>
-                    <dd>{{ archive.storage_location ?? '-' }}</dd>
+                    <dd>{{ archive.storage_box?.location?.name ?? '-' }}</dd>
                 </div>
                 <div>
                     <dt class="text-muted-foreground">Box</dt>
-                    <dd>{{ archive.box_number ?? '-' }}</dd>
+                    <dd>{{ archive.storage_box?.code ?? '-' }}</dd>
                 </div>
                 <div>
                     <dt class="text-muted-foreground">Ditutup</dt>
@@ -141,7 +142,7 @@ function goBack() {
             </template>
 
             <div v-if="!isDisposed" class="mt-8 space-y-8">
-                <ArchiveMetadataForm v-if="can('arsip.edit')" :archive="archive" />
+                <ArchiveStorageForm v-if="can('arsip.edit')" :archive="archive" :boxes="boxes" />
                 <ArchiveLoanForm v-if="can('arsip.store')" :archive="archive" :borrowers="borrowers" />
                 <ArchiveDisposalForm v-if="can('arsip.delete')" :archive="archive" />
             </div>

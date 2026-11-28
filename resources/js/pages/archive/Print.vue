@@ -11,6 +11,7 @@ const props = defineProps<{
     total: number;
     truncated: boolean;
     printedAt: string;
+    scopeLabel?: string | null;
 }>();
 
 const { formatDate, formatDateTime } = useFormattedDate();
@@ -45,6 +46,8 @@ function printPage() {
                 Cetak
             </button>
         </div>
+
+        <p v-if="scopeLabel" class="mb-2 text-sm font-medium">Lingkup: {{ scopeLabel }}</p>
 
         <p v-if="truncated" class="mb-4 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
             Tampilan cetak dibatasi 2.000 baris pertama. Gunakan unduhan CSV untuk daftar lengkap.
@@ -86,8 +89,8 @@ function printPage() {
                     <td class="p-1">{{ labelOf(letterReceivedVia, item.letter?.received_via) }}</td>
                     <td class="p-1">{{ statusLabels[item.lifecycle_status] }}</td>
                     <td class="p-1">{{ item.retention_until ? formatDate(item.retention_until) : 'Perlu ditinjau' }}</td>
-                    <td class="p-1">{{ item.storage_location ?? '-' }}</td>
-                    <td class="p-1">{{ item.box_number ?? '-' }}</td>
+                    <td class="p-1">{{ item.storage_box?.location?.name ?? '-' }}</td>
+                    <td class="p-1">{{ item.storage_box?.code ?? '-' }}</td>
                     <td class="p-1">{{ item.disposed_at ? formatDate(item.disposed_at) : '-' }}</td>
                 </tr>
                 <tr v-if="archives.length === 0">

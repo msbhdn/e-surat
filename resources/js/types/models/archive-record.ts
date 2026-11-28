@@ -17,9 +17,6 @@ export interface ArchiveRecord {
     closed_at: string | null;
     closed_by: number | null;
     storage_box_id: number | null;
-    // Legacy columns dropped in Task 1; Task 7 removes these two fields together with their last page usages.
-    storage_location?: string | null;
-    box_number?: string | null;
     disposed_at: string | null;
     disposed_by: number | null;
     disposal_note: string | null;
