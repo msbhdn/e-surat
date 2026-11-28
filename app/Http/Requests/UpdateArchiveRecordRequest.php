@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateArchiveRecordRequest extends FormRequest
 {
@@ -23,8 +24,11 @@ class UpdateArchiveRecordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'storage_location' => ['nullable', 'string', 'max:255'],
-            'box_number' => ['nullable', 'string', 'max:50'],
+            'storage_box_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('storage_boxes', 'id')->whereNull('deleted_at'),
+            ],
         ];
     }
 }

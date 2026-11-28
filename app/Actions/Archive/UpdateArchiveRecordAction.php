@@ -3,6 +3,7 @@
 namespace App\Actions\Archive;
 
 use App\Models\ArchiveRecord;
+use App\Models\StorageBox;
 use App\Models\User;
 use App\Services\LetterActivityService;
 use Illuminate\Support\Facades\DB;
@@ -27,28 +28,44 @@ class UpdateArchiveRecordAction
                 ]);
             }
 
-            $old = [
-                'storage_location' => $locked->storage_location,
-                'box_number' => $locked->box_number,
-            ];
+            $oldBox = $locked->storageBox;
+            $boxId = array_key_exists('storage_box_id', $data)
+                ? $data['storage_box_id']
+                : $locked->storage_box_id;
 
-            $new = [
-                'storage_location' => array_key_exists('storage_location', $data)
-                    ? $data['storage_location']
-                    : $locked->storage_location,
-                'box_number' => array_key_exists('box_number', $data)
-                    ? $data['box_number']
-                    : $locked->box_number,
-            ];
+            $newBox = $boxId === null
+                ? null
+                : StorageBox::query()
+                    ->with('location:id,name')
+                    ->whereKey($boxId)
+                    ->lockForUpdate()
+                    ->first();
 
-            $locked->update($new);
+            if ($boxId !== null && $newBox === null) {
+                throw ValidationException::withMessages([
+                    'storage_box_id' => 'Box arsip tidak ditemukan.',
+                ]);
+            }
+
+            $locked->update(['storage_box_id' => $boxId]);
 
             if ($locked->wasChanged()) {
                 LetterActivityService::log(
                     $locked->letter_id,
-                    'archive_metadata_updated',
-                    'Memperbarui metadata arsip',
-                    ['old' => $old, 'new' => $new],
+                    'archive_storage_moved',
+                    'Memindahkan arsip ke box penyimpanan',
+                    [
+                        'old' => [
+                            'storage_box_id' => $oldBox?->id,
+                            'box' => $oldBox?->code,
+                            'location' => $oldBox?->location?->name,
+                        ],
+                        'new' => [
+                            'storage_box_id' => $newBox?->id,
+                            'box' => $newBox?->code,
+                            'location' => $newBox?->location?->name,
+                        ],
+                    ],
                     $actor->id
                 );
             }

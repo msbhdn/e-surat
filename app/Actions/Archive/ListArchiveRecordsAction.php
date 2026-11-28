@@ -46,6 +46,8 @@ class ListArchiveRecordsAction
                     'returned_at'
                 ),
                 'activeLoan.borrower:id,name',
+                'storageBox' => fn ($query) => $query->select('id', 'storage_location_id', 'code'),
+                'storageBox.location:id,name',
             ])
             ->whereHas('letter', function (Builder $query) use ($filters): void {
                 $query->where('status', 'close')
@@ -90,6 +92,21 @@ class ListArchiveRecordsAction
                 }
             })
             ->when(
+                $filters['unboxed'],
+                fn (Builder $query) => $query->whereNull('storage_box_id')
+            )
+            ->when(
+                $filters['storage_box_id'] !== null,
+                fn (Builder $query) => $query->where('storage_box_id', $filters['storage_box_id'])
+            )
+            ->when(
+                $filters['storage_location_id'] !== null,
+                fn (Builder $query) => $query->whereHas(
+                    'storageBox',
+                    fn (Builder $box) => $box->where('storage_location_id', $filters['storage_location_id'])
+                )
+            )
+            ->when(
                 $filters['classification'] !== null,
                 fn (Builder $query) => $query->where('classification_code', $filters['classification'])
             )
@@ -118,7 +135,10 @@ class ListArchiveRecordsAction
      *     year: string|null,
      *     date_from: string|null,
      *     date_to: string|null,
-     *     status: string|null
+     *     status: string|null,
+     *     storage_location_id: int|null,
+     *     storage_box_id: int|null,
+     *     unboxed: bool
      * }
      */
     public static function normalize(array $input): array
@@ -147,6 +167,9 @@ class ListArchiveRecordsAction
             'status' => in_array($status, ['active', 'loaned', 'overdue', 'disposed'], true)
                 ? (string) $status
                 : null,
+            'storage_location_id' => self::idOrNull($input['storage_location_id'] ?? null),
+            'storage_box_id' => self::idOrNull($input['storage_box_id'] ?? null),
+            'unboxed' => filter_var($input['unboxed'] ?? false, FILTER_VALIDATE_BOOL),
         ];
     }
 
@@ -189,6 +212,17 @@ class ListArchiveRecordsAction
         $year = filter_var($value, FILTER_VALIDATE_INT);
 
         return $year === false || $year < 1900 || $year > 2100 ? null : (string) $year;
+    }
+
+    private static function idOrNull(mixed $value): ?int
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $id === false || $id < 1 ? null : $id;
     }
 
     private static function dateOrNull(mixed $value): ?string

@@ -18,6 +18,10 @@ Route::prefix('archive')->middleware('auth')->group(function () {
         ->middleware('permission:arsip.index')
         ->name('arsip.index');
 
+    Route::get('/records', [ArsipController::class, 'records'])
+        ->middleware('permission:arsip.index')
+        ->name('arsip.records');
+
     Route::post('/locations', [StorageLocationController::class, 'store'])
         ->middleware('permission:arsip.store')
         ->name('arsip.locations.store');

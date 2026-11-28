@@ -13,6 +13,8 @@ use App\Http\Requests\UpdateArchiveRecordRequest;
 use App\Models\ArchiveLoan;
 use App\Models\ArchiveRecord;
 use App\Models\RefKdKlasifikasi;
+use App\Models\StorageBox;
+use App\Models\StorageLocation;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -28,28 +30,28 @@ class ArsipController extends Controller
      */
     public function index(Request $request, ListArchiveRecordsAction $list): Response
     {
-        $filters = ListArchiveRecordsAction::normalize($request->all());
-
-        $archives = $list->handle($filters)
-            ->paginate(15)
-            ->through(fn (ArchiveRecord $archive): ArchiveRecord => $archive->append('lifecycle_status'))
-            ->withQueryString();
-
-        return Inertia::render('archive/Index', [
-            'breadcrumbItems' => [
-                [
-                    'title' => 'Arsip Surat',
-                    'route' => 'arsip.index',
-                ],
+        return $this->renderArchiveListing('archive/Index', [
+            [
+                'title' => 'Arsip Surat',
+                'route' => 'arsip.index',
             ],
-            'archives' => fn () => $archives,
-            'filters' => fn () => $filters,
-            'classifications' => fn () => RefKdKlasifikasi::query()
-                ->select('kode', 'nama')
-                ->where('is_active', true)
-                ->orderBy('kode')
-                ->get(),
-        ]);
+        ], $request, $list);
+    }
+
+    /**
+     * Display every closed archive record with the shared filters.
+     */
+    public function records(Request $request, ListArchiveRecordsAction $list): Response
+    {
+        return $this->renderArchiveListing('archive/Records', [
+            [
+                'title' => 'Arsip Surat',
+                'route' => 'arsip.index',
+            ],
+            [
+                'title' => 'Semua Arsip',
+            ],
+        ], $request, $list);
     }
 
     /**
@@ -96,7 +98,7 @@ class ArsipController extends Controller
     }
 
     /**
-     * Update storage location and box number.
+     * Move the record to a storage box.
      */
     public function updateMetadata(
         UpdateArchiveRecordRequest $request,
@@ -107,7 +109,7 @@ class ArsipController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Metadata arsip berhasil diperbarui.',
+            'message' => 'Lokasi penyimpanan arsip berhasil diperbarui.',
         ]);
 
         return to_route('arsip.show', $letter_id);
@@ -231,8 +233,8 @@ class ArsipController extends Controller
                         $letter?->received_via,
                         $record->lifecycleStatus(),
                         $record->retention_until?->toDateString(),
-                        $record->storage_location,
-                        $record->box_number,
+                        $record->storageBox?->location?->name,
+                        $record->storageBox?->code,
                         $record->disposed_at?->toDateString(),
                     ]
                 ), ',', '"', '');
@@ -261,7 +263,52 @@ class ArsipController extends Controller
             'total' => fn () => $total,
             'truncated' => fn () => $total > 2000,
             'printedAt' => fn () => now()->toIso8601String(),
+            'scopeLabel' => fn () => $this->scopeLabel($filters),
         ]);
+    }
+
+    /**
+     * @param  array<int, array<string, string>>  $breadcrumbItems
+     */
+    private function renderArchiveListing(
+        string $component,
+        array $breadcrumbItems,
+        Request $request,
+        ListArchiveRecordsAction $list
+    ): Response {
+        $filters = ListArchiveRecordsAction::normalize($request->all());
+
+        $archives = $list->handle($filters)
+            ->paginate(15)
+            ->through(fn (ArchiveRecord $archive): ArchiveRecord => $archive->append('lifecycle_status'))
+            ->withQueryString();
+
+        return Inertia::render($component, [
+            'breadcrumbItems' => $breadcrumbItems,
+            'archives' => fn () => $archives,
+            'filters' => fn () => $filters,
+            'classifications' => fn () => RefKdKlasifikasi::query()
+                ->select('kode', 'nama')
+                ->where('is_active', true)
+                ->orderBy('kode')
+                ->get(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function scopeLabel(array $filters): ?string
+    {
+        if ($filters['storage_box_id'] !== null) {
+            return StorageBox::query()->whereKey($filters['storage_box_id'])->value('code');
+        }
+
+        if ($filters['storage_location_id'] !== null) {
+            return StorageLocation::query()->whereKey($filters['storage_location_id'])->value('name');
+        }
+
+        return null;
     }
 
     /**

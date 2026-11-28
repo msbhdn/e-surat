@@ -5,6 +5,8 @@ use App\Models\ArchiveLoan;
 use App\Models\ArchiveRecord;
 use App\Models\Letter;
 use App\Models\LetterActivity;
+use App\Models\StorageBox;
+use App\Models\StorageLocation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -70,32 +72,33 @@ function archiveManageLoan(ArchiveRecord $record, User $borrower, array $attribu
     ], $attributes));
 }
 
-it('updates archive metadata and writes an audit row', function () {
+it('moves archive storage to a box and writes an audit row', function () {
     $actor = archiveManageUserWith('arsip.edit');
+    $location = StorageLocation::create(['name' => 'Ruang Arsip Lantai 2']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-07']);
     $record = archiveManageRecord(archiveManageLetter(User::factory()->create()));
 
     $this->actingAs($actor)
         ->patch(route('arsip.metadata.update', $record->letter->letter_id), [
-            'storage_location' => 'Ruang Arsip Lantai 2',
-            'box_number' => 'BOX-07',
+            'storage_box_id' => $box->id,
             'disposed_at' => now()->toDateTimeString(),
         ])
         ->assertRedirect();
 
     $record->refresh();
 
-    expect($record->storage_location)->toBe('Ruang Arsip Lantai 2')
-        ->and($record->box_number)->toBe('BOX-07')
+    expect($record->storage_box_id)->toBe($box->id)
         ->and($record->disposed_at)->toBeNull();
 
     $activity = LetterActivity::query()
         ->where('letter_id', $record->letter_id)
-        ->where('action', 'archive_metadata_updated')
+        ->where('action', 'archive_storage_moved')
         ->sole();
 
     expect($activity->user_id)->toBe($actor->id)
-        ->and($activity->changes['new']['storage_location'])->toBe('Ruang Arsip Lantai 2')
-        ->and($activity->changes['old']['box_number'])->toBeNull();
+        ->and($activity->changes['new']['box'])->toBe('BOX-07')
+        ->and($activity->changes['new']['location'])->toBe('Ruang Arsip Lantai 2')
+        ->and($activity->changes['old']['box'])->toBeNull();
 });
 
 it('issues one active loan and rejects duplicate, inactive, and past-due requests', function () {
@@ -247,11 +250,14 @@ it('blocks disposal until retention and loan rules allow it', function () {
         ->post(route('arsip.dispose', $record->letter->letter_id), ['note' => 'Ulangi'])
         ->assertSessionHasErrors('archive');
 
+    $location = StorageLocation::create(['name' => 'Ruang Kunci']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-99']);
+
     $this->actingAs($actor)
-        ->patch(route('arsip.metadata.update', $record->letter->letter_id), ['box_number' => 'BOX-99'])
+        ->patch(route('arsip.metadata.update', $record->letter->letter_id), ['storage_box_id' => $box->id])
         ->assertSessionHasErrors('archive');
 
-    expect($record->fresh()->box_number)->toBeNull()
+    expect($record->fresh()->storage_box_id)->toBeNull()
         ->and($record->fresh()->disposed_at)->not->toBeNull();
 
     $this->actingAs($actor)
@@ -289,7 +295,7 @@ it('denies every archive mutation without permission', function () {
     $loan = archiveManageLoan($record, $borrower);
 
     $this->actingAs($outsider)
-        ->patch(route('arsip.metadata.update', $record->letter->letter_id), ['box_number' => 'BOX-01'])
+        ->patch(route('arsip.metadata.update', $record->letter->letter_id), ['storage_box_id' => 1])
         ->assertForbidden();
 
     $this->actingAs($outsider)

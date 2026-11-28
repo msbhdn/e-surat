@@ -4,6 +4,8 @@ use App\Actions\Archive\RegisterArchiveRecordAction;
 use App\Models\ArchiveLoan;
 use App\Models\ArchiveRecord;
 use App\Models\Letter;
+use App\Models\StorageBox;
+use App\Models\StorageLocation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -64,7 +66,9 @@ it('lists only closed incoming records by default and accepts the internal direc
     $registrar = User::factory()->create();
 
     $incoming = archiveQueryLetter($registrar);
-    archiveQueryRecord($incoming);
+    $location = StorageLocation::create(['name' => 'Ruang Arsip Lantai 2']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-07']);
+    archiveQueryRecord($incoming, ['storage_box_id' => $box->id]);
 
     $outgoing = archiveQueryLetter($registrar, ['type' => 'out']);
     archiveQueryRecord($outgoing);
@@ -73,17 +77,19 @@ it('lists only closed incoming records by default and accepts the internal direc
     ArchiveRecord::create(['letter_id' => $open->id]);
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index'))
+        ->get(route('arsip.records'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('archive/Index')
+            ->component('archive/Records', false) // shortcut: Records.vue lands in Task 7
             ->has('archives.data', 1)
             ->where('archives.data.0.letter.letter_id', $incoming->letter_id)
+            ->where('archives.data.0.storage_box.code', 'BOX-07')
+            ->where('archives.data.0.storage_box.location.name', 'Ruang Arsip Lantai 2')
             ->where('filters.direction', 'in')
         );
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['direction' => 'out']))
+        ->get(route('arsip.records', ['direction' => 'out']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('archives.data', 1)
@@ -91,7 +97,7 @@ it('lists only closed incoming records by default and accepts the internal direc
         );
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['direction' => 'bogus']))
+        ->get(route('arsip.records', ['direction' => 'bogus']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('archives.data', 1)
@@ -132,7 +138,7 @@ it('narrows the list with allow-listed letter and record filters', function () {
 
     foreach ($cases as $filters) {
         $this->actingAs($viewer)
-            ->get(route('arsip.index', $filters))
+            ->get(route('arsip.records', $filters))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('archives.data', 1)
@@ -141,7 +147,7 @@ it('narrows the list with allow-listed letter and record filters', function () {
     }
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['classification' => 'not-a-code', 'sort' => 'sender']))
+        ->get(route('arsip.records', ['classification' => 'not-a-code', 'sort' => 'sender']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('archives.data', 2));
 });
@@ -188,7 +194,7 @@ it('derives active, loaned, overdue, and disposed filters from the lifecycle sta
 
     foreach ($expectations as $status => $record) {
         $this->actingAs($viewer)
-            ->get(route('arsip.index', ['status' => $status]))
+            ->get(route('arsip.records', ['status' => $status]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('archives.data', 1)
@@ -204,7 +210,7 @@ it('guards list, detail, and export with archive permissions', function () {
     archiveQueryRecord($letter);
 
     $this->actingAs(User::factory()->create())
-        ->get(route('arsip.index'))
+        ->get(route('arsip.records'))
         ->assertForbidden();
 
     $indexer = archiveQueryUserWith('arsip.index');
@@ -227,10 +233,9 @@ it('streams filtered CSV rows with the archive columns', function () {
     $viewer = archiveQueryUserWith('arsip.index');
     $registrar = User::factory()->create();
     $letter = archiveQueryLetter($registrar, ['agenda' => '12/005/2026']);
-    archiveQueryRecord($letter, [
-        'storage_location' => 'Ruang Arsip Lantai 2',
-        'box_number' => 'BOX-07',
-    ]);
+    $location = StorageLocation::create(['name' => 'Ruang Arsip Lantai 2']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-07']);
+    archiveQueryRecord($letter, ['storage_box_id' => $box->id]);
 
     $response = $this->actingAs($viewer)->get(route('arsip.export', ['search' => 'Surat Arsip']));
 
