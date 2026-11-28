@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\StorageLocation;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,8 @@ class StoreStorageBoxRequest extends FormRequest
      */
     public function rules(): array
     {
-        $locationId = $this->route('location')->id;
+        $routeLocation = $this->route('location');
+        $locationId = $routeLocation instanceof StorageLocation ? $routeLocation->id : 0;
 
         return [
             'code' => [

@@ -81,7 +81,9 @@ class StorageBoxController extends Controller
     ): RedirectResponse {
         abort_if($box->storage_location_id !== $location->id, 404);
 
-        $target = StorageLocation::findOrFail($request->validated('storage_location_id'));
+        $target = StorageLocation::query()
+            ->whereKey($request->validated('storage_location_id'))
+            ->firstOrFail();
 
         $action->handle($box, $target, $request->validated('code'));
 
