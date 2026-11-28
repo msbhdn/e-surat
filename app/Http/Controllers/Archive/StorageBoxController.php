@@ -55,6 +55,7 @@ class StorageBoxController extends Controller
             'message' => 'Box arsip berhasil diperbarui.',
         ]);
 
+        // shortcut: back() until arsip.boxes.show exists (Task 5); then redirect to [$target, $locked]
         return back();
     }
 

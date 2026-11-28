@@ -88,6 +88,22 @@ it('rejects deleting a box that still has records', function () {
     expect($box->fresh()->deleted_at)->toBeNull();
 });
 
+it('soft deletes an empty box and rejects destroying a box outside the route location', function () {
+    $user = storageBoxUserWith('arsip.delete');
+    $one = StorageLocation::create(['name' => 'Ruang 1']);
+    $two = StorageLocation::create(['name' => 'Ruang 2']);
+    $box = StorageBox::create(['storage_location_id' => $one->id, 'code' => 'BOX-1']);
+
+    $this->actingAs($user)->delete(route('arsip.boxes.destroy', [$two, $box]))
+        ->assertNotFound();
+
+    $this->actingAs($user)->delete(route('arsip.boxes.destroy', [$one, $box]))
+        ->assertRedirect();
+
+    expect(StorageBox::withTrashed()->find($box->id)->deleted_at)->not->toBeNull()
+        ->and(StorageBox::count())->toBe(0);
+});
+
 it('returns 404 when the box does not belong to the route location', function () {
     $user = storageBoxUserWith('arsip.edit');
     $one = StorageLocation::create(['name' => 'Ruang 1']);
