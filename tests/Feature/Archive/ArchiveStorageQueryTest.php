@@ -36,9 +36,12 @@ function storageQueryAgenda(): string
     return $sequence.'/005/2026';
 }
 
-function storageQueryLetter(string $agenda): Letter
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function storageQueryLetter(string $agenda, array $attributes = []): Letter
 {
-    return Letter::create([
+    return Letter::create(array_merge([
         'letter_id' => (string) Str::ulid(),
         'sender' => 'Dinas Arsip',
         'number' => '001/ARS/2026',
@@ -52,13 +55,16 @@ function storageQueryLetter(string $agenda): Letter
         'type' => 'in',
         'status' => 'close',
         'created_by' => User::factory()->create()->id,
-    ]);
+    ], $attributes));
 }
 
-function storageQueryRecord(): ArchiveRecord
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function storageQueryRecord(array $attributes = []): ArchiveRecord
 {
     return app(RegisterArchiveRecordAction::class)
-        ->handle(storageQueryLetter(storageQueryAgenda()), null, null);
+        ->handle(storageQueryLetter(storageQueryAgenda(), $attributes), null, null);
 }
 
 /**
@@ -204,6 +210,34 @@ it('filters the list by storage location', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->has('archives.data', 1)
             ->where('archives.data.0.id', $recordA->id)
+        );
+});
+
+it('includes outgoing records in storage-scoped and unplaced queries', function () {
+    $user = storageQueryUserWith('arsip.index');
+    $location = StorageLocation::create(['name' => 'Ruang A']);
+    $box = StorageBox::create(['storage_location_id' => $location->id, 'code' => 'BOX-A']);
+    $boxed = storageQueryRecord(['type' => 'out']);
+    $boxed->update(['storage_box_id' => $box->id]);
+    $unplaced = storageQueryRecord(['type' => 'out']);
+
+    $this->actingAs($user)->get(route('arsip.boxes.show', [$location, $box]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('archives.data', 1)
+            ->where('archives.data.0.id', $boxed->id)
+        );
+
+    $csv = $this->actingAs($user)
+        ->get(route('arsip.export', ['storage_box_id' => $box->id]))
+        ->streamedContent();
+    expect($csv)->toContain($boxed->letter->agenda);
+
+    $this->actingAs($user)->get(route('arsip.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('unplaced.data', 1)
+            ->where('unplaced.data.0.id', $unplaced->id)
         );
 });
 

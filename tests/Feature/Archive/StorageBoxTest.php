@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\Archive\CreateStorageBoxAction;
 use App\Models\ArchiveRecord;
 use App\Models\Letter;
 use App\Models\StorageBox;
 use App\Models\StorageLocation;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
@@ -114,4 +116,14 @@ it('returns 404 when the box does not belong to the route location', function ()
         'code' => 'BOX-2',
         'storage_location_id' => $two->id,
     ])->assertNotFound();
+});
+
+it('refuses to create a box inside a soft-deleted location', function () {
+    $location = StorageLocation::create(['name' => 'Ruang 1']);
+    $location->delete();
+
+    expect(fn () => app(CreateStorageBoxAction::class)->handle($location, 'BOX-X'))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect(StorageBox::withTrashed()->count())->toBe(0);
 });

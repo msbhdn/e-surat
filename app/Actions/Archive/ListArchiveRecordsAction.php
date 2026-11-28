@@ -19,6 +19,11 @@ class ListArchiveRecordsAction
     {
         $filters = self::normalize($filters);
 
+        // Sapuan penyimpanan memuat semua arah; hanya daftar global yang mengikuti direction.
+        $storageScoped = $filters['unboxed']
+            || $filters['storage_box_id'] !== null
+            || $filters['storage_location_id'] !== null;
+
         return ArchiveRecord::query()
             ->with([
                 'letter' => function ($query): void {
@@ -49,9 +54,12 @@ class ListArchiveRecordsAction
                 'storageBox' => fn ($query) => $query->select('id', 'storage_location_id', 'code'),
                 'storageBox.location:id,name',
             ])
-            ->whereHas('letter', function (Builder $query) use ($filters): void {
-                $query->where('status', 'close')
-                    ->where('type', $filters['direction']);
+            ->whereHas('letter', function (Builder $query) use ($filters, $storageScoped): void {
+                $query->where('status', 'close');
+
+                if (! $storageScoped) {
+                    $query->where('type', $filters['direction']);
+                }
 
                 if ($filters['search'] !== '') {
                     $search = $filters['search'];
