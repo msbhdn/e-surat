@@ -4,6 +4,7 @@ use App\Actions\Archive\MigrateLegacyArchiveStorageAction;
 use App\Actions\Archive\RegisterArchiveRecordAction;
 use App\Models\ArchiveRecord;
 use App\Models\Letter;
+use App\Models\LetterActivity;
 use App\Models\StorageBox;
 use App\Models\StorageLocation;
 use App\Models\User;
@@ -34,6 +35,21 @@ function storageSchemaRecord(): ArchiveRecord
     return app(RegisterArchiveRecordAction::class)->handle($letter);
 }
 
+function storageSchemaAddLegacyColumns(): void
+{
+    Schema::table('archive_records', function (Blueprint $table) {
+        $table->string('storage_location')->nullable();
+        $table->string('box_number')->nullable();
+    });
+}
+
+function storageSchemaDropLegacyColumns(): void
+{
+    Schema::table('archive_records', function (Blueprint $table) {
+        $table->dropColumn(['storage_location', 'box_number']);
+    });
+}
+
 it('creates storage tables and replaces the legacy archive storage columns', function () {
     expect(Schema::hasTable('storage_locations'))->toBeTrue()
         ->and(Schema::hasTable('storage_boxes'))->toBeTrue()
@@ -43,10 +59,7 @@ it('creates storage tables and replaces the legacy archive storage columns', fun
 });
 
 it('backfills legacy strings idempotently', function () {
-    Schema::table('archive_records', function (Blueprint $table) {
-        $table->string('storage_location')->nullable();
-        $table->string('box_number')->nullable();
-    });
+    storageSchemaAddLegacyColumns();
 
     $record = storageSchemaRecord();
     DB::table('archive_records')->where('id', $record->id)->update([
@@ -65,16 +78,28 @@ it('backfills legacy strings idempotently', function () {
         ->and($box->code)->toBe('BOX-01')
         ->and($box->location->name)->toBe('Ruang Arsip');
 
-    Schema::table('archive_records', function (Blueprint $table) {
-        $table->dropColumn(['storage_location', 'box_number']);
-    });
+    storageSchemaDropLegacyColumns();
+});
+
+it('creates a placeholder box when a location has no box number', function () {
+    storageSchemaAddLegacyColumns();
+
+    $record = storageSchemaRecord();
+    DB::table('archive_records')->where('id', $record->id)->update(['storage_location' => 'Ruang Khusus']);
+
+    app(MigrateLegacyArchiveStorageAction::class)->handle();
+
+    $record->refresh();
+    $box = StorageBox::with('location')->findOrFail($record->storage_box_id);
+
+    expect($box->location->name)->toBe('Ruang Khusus')
+        ->and($box->code)->toBe('TANPA-BOX');
+
+    storageSchemaDropLegacyColumns();
 });
 
 it('creates a fallback location when only a box number exists', function () {
-    Schema::table('archive_records', function (Blueprint $table) {
-        $table->string('storage_location')->nullable();
-        $table->string('box_number')->nullable();
-    });
+    storageSchemaAddLegacyColumns();
 
     $record = storageSchemaRecord();
     DB::table('archive_records')->where('id', $record->id)->update(['box_number' => 'BOX-X']);
@@ -87,7 +112,79 @@ it('creates a fallback location when only a box number exists', function () {
     expect($box->location->name)->toBe('Tanpa Lokasi')
         ->and($box->code)->toBe('BOX-X');
 
-    Schema::table('archive_records', function (Blueprint $table) {
-        $table->dropColumn(['storage_location', 'box_number']);
-    });
+    storageSchemaDropLegacyColumns();
+});
+
+it('is a no-op when the legacy columns are absent', function () {
+    $record = storageSchemaRecord();
+
+    app(MigrateLegacyArchiveStorageAction::class)->handle();
+
+    expect(StorageLocation::count())->toBe(0)
+        ->and(StorageBox::count())->toBe(0)
+        ->and($record->refresh()->storage_box_id)->toBeNull();
+});
+
+it('skips rows whose legacy values are blank', function () {
+    storageSchemaAddLegacyColumns();
+
+    $record = storageSchemaRecord();
+    DB::table('archive_records')->where('id', $record->id)->update([
+        'storage_location' => '   ',
+        'box_number' => ' ',
+    ]);
+
+    app(MigrateLegacyArchiveStorageAction::class)->handle();
+
+    expect(StorageLocation::count())->toBe(0)
+        ->and(StorageBox::count())->toBe(0)
+        ->and($record->refresh()->storage_box_id)->toBeNull();
+
+    storageSchemaDropLegacyColumns();
+});
+
+it('links records through the storage relations', function () {
+    storageSchemaAddLegacyColumns();
+
+    $record = storageSchemaRecord();
+    DB::table('archive_records')->where('id', $record->id)->update([
+        'storage_location' => 'Ruang Arsip',
+        'box_number' => 'BOX-01',
+    ]);
+
+    app(MigrateLegacyArchiveStorageAction::class)->handle();
+
+    $record->refresh();
+    $location = StorageLocation::query()->sole();
+    $box = StorageBox::query()->sole();
+
+    expect($record->storageBox->is($box))->toBeTrue()
+        ->and($location->boxes->contains($box))->toBeTrue()
+        ->and($location->records->contains($record))->toBeTrue()
+        ->and($box->records->contains($record))->toBeTrue();
+
+    storageSchemaDropLegacyColumns();
+});
+
+it('does not touch timestamps, disposal, or activity rows', function () {
+    storageSchemaAddLegacyColumns();
+
+    $record = storageSchemaRecord();
+    DB::table('archive_records')->where('id', $record->id)->update([
+        'storage_location' => 'Ruang Arsip',
+        'box_number' => 'BOX-01',
+        'disposed_at' => '2026-02-01 00:00:00',
+    ]);
+    $before = DB::table('archive_records')->find($record->id);
+
+    app(MigrateLegacyArchiveStorageAction::class)->handle();
+
+    $after = DB::table('archive_records')->find($record->id);
+
+    expect($after->updated_at)->toBe($before->updated_at)
+        ->and($after->disposed_at)->toBe($before->disposed_at)
+        ->and($after->storage_box_id)->not->toBeNull()
+        ->and(LetterActivity::query()->count())->toBe(0);
+
+    storageSchemaDropLegacyColumns();
 });

@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Schema;
 class MigrateLegacyArchiveStorageAction
 {
     /**
+     * Kode box pengganti untuk arsip lama yang hanya punya nama lokasi.
+     */
+    public const PLACEHOLDER_BOX_CODE = 'TANPA-BOX';
+
+    /**
      * Pindahkan kolom teks lokasi/box lama ke relasi storage_locations/storage_boxes.
      *
      * Migrasi menjalankan aksi ini sekali; pemanggilan ulang aman karena
@@ -44,21 +49,25 @@ class MigrateLegacyArchiveStorageAction
             ->get();
 
         foreach ($records as $record) {
-            $locationName = $this->value($record, 'storage_location') ?? 'Tanpa Lokasi';
+            $locationName = $this->value($record, 'storage_location');
             $boxCode = $this->value($record, 'box_number');
 
-            $location = StorageLocation::query()->firstOrCreate(['name' => $locationName]);
+            if ($locationName === null && $boxCode === null) {
+                continue;
+            }
 
-            $storageBoxId = $boxCode === null ? null : StorageBox::query()
-                ->firstOrCreate([
-                    'storage_location_id' => $location->id,
-                    'code' => $boxCode,
-                ])
-                ->id;
+            $location = StorageLocation::query()->firstOrCreate([
+                'name' => $locationName ?? 'Tanpa Lokasi',
+            ]);
+
+            $box = StorageBox::query()->firstOrCreate([
+                'storage_location_id' => $location->id,
+                'code' => $boxCode ?? self::PLACEHOLDER_BOX_CODE,
+            ]);
 
             DB::table('archive_records')
                 ->where('id', $record->id)
-                ->update(['storage_box_id' => $storageBoxId]);
+                ->update(['storage_box_id' => $box->id]);
         }
     }
 

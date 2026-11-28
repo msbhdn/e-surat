@@ -13,10 +13,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('archive_records', function (Blueprint $table) {
-            $table->foreignId('storage_box_id')->nullable()->after('letter_id')
-                ->constrained('storage_boxes')->nullOnDelete();
-        });
+        if (! Schema::hasColumn('archive_records', 'storage_box_id')) {
+            Schema::table('archive_records', function (Blueprint $table) {
+                $table->foreignId('storage_box_id')->nullable()->after('letter_id')
+                    ->constrained('storage_boxes')->nullOnDelete();
+            });
+        }
 
         app(MigrateLegacyArchiveStorageAction::class)->handle();
 
@@ -44,7 +46,9 @@ return new class extends Migration
         foreach ($records as $record) {
             DB::table('archive_records')->where('id', $record->id)->update([
                 'storage_location' => $record->name,
-                'box_number' => $record->code,
+                'box_number' => $record->code === MigrateLegacyArchiveStorageAction::PLACEHOLDER_BOX_CODE
+                    ? null
+                    : $record->code,
             ]);
         }
 
