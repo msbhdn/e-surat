@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/AppLayout.vue';
 import MasterLayout from '@/layouts/master/Layout.vue';
 import type { BreadcrumbItem, RefKdKlasifikasi } from '@/types';
@@ -21,6 +22,8 @@ const form = useForm({
     kode: props.data.kode,
     nama: props.data.nama,
     is_active: props.data.is_active,
+    retention_years: props.data.retention_years ?? '',
+    retention_action: props.data.retention_action,
 });
 
 const hasHistory = ref(false);
@@ -57,6 +60,38 @@ const submit = () => {
                         <Label for="nama">Nama</Label>
                         <Input id="nama" type="text" class="w-full" v-model="form.nama" autocomplete="off" placeholder="Masukkan nama klasifikasi" />
                         <InputError class="mt-1" :message="form.errors.nama" />
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="retention_years">Masa Retensi (tahun)</Label>
+                            <Input
+                                id="retention_years"
+                                type="number"
+                                min="1"
+                                max="999"
+                                class="w-full"
+                                v-model="form.retention_years"
+                                autocomplete="off"
+                                placeholder="Kosongkan bila belum ditetapkan"
+                            />
+                            <InputError class="mt-1" :message="form.errors.retention_years" />
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="retention_action">Tindakan Retensi</Label>
+                            <Select v-model="form.retention_action">
+                                <SelectTrigger id="retention_action" class="w-full">
+                                    <SelectValue placeholder="Pilih tindakan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="review">Tinjau</SelectItem>
+                                    <SelectItem value="destroy">Musnah</SelectItem>
+                                    <SelectItem value="permanent">Permanen</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError class="mt-1" :message="form.errors.retention_action" />
+                        </div>
                     </div>
 
                     <div class="grid gap-2">

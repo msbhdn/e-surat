@@ -362,12 +362,16 @@ it('notifies the recipient of a closing memo', function () {
     $letter = inboxLetter($sender);
     $recipient = inboxRecipient($letter, $sender, $senderPosition, $targetPosition);
 
-    app(CloseMemoAction::class)->handle($sender, $senderPosition, [
-        'letter_id_primary' => $letter->id,
+    $sourceMemo = Memo::create([
+        'letter_id' => $letter->id,
         'letter_recipient_id' => $recipient->id,
-        'to_position_id' => $targetPosition->id,
-        'catatan' => 'Surat ditutup',
+        'from_user_id' => $targetUser->id,
+        'from_position_id' => $targetPosition->id,
+        'to_position_id' => $senderPosition->id,
+        'received_at' => now(),
     ]);
+
+    app(CloseMemoAction::class)->handle($sender, $senderPosition, $sourceMemo, 'Surat ditutup');
 
     Notification::assertSentTo($targetUser, InboxItemNotification::class, fn (InboxItemNotification $notification) => $notification->item instanceof Memo
         && $notification->item->to_position_id === $targetPosition->id);

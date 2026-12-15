@@ -6,6 +6,19 @@ dan [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Arsip terpadu untuk surat tertutup: ringkasan penyimpanan, daftar semua arsip dengan filter/pencarian, ekspor CSV, dan cetak.
+- Manajemen lokasi dan box penyimpanan, penempatan arsip, serta daftar arsip belum ditempatkan.
+- Peminjaman arsip dengan jatuh tempo, status terlambat, pengembalian, dan riwayat aktivitas.
+- Snapshot klasifikasi/retensi, pemusnahan arsip terkontrol tanpa menghapus data, dan command `archive:backfill` untuk surat lama.
+
+### Changed
+
+- Penutupan surat otomatis mendaftarkan arsip dan menyimpan metadata retensi.
+- Detail arsip memuat lokasi/box, status lifecycle, peminjaman, pemusnahan, dan audit; filter klasifikasi serta pemilihan box/peminjam memakai combobox pencarian.
+- Penyimpanan arsip lama dimigrasikan ke relasi lokasi/box; ekspor dan cetak mengikuti filter serta scope penyimpanan.
+
 ## [2.4.0] - 2026-11-26
 
 ### Security

@@ -4,6 +4,12 @@ const longDateFormatter = new Intl.DateTimeFormat('id-ID', {
     year: 'numeric',
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+});
+
 const shortDateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
     day: '2-digit',
     month: 'short',
@@ -76,6 +82,12 @@ export function useFormattedDate() {
         return date ? shortDateTimeFormatter.format(date) : '-';
     }
 
+    function formatShortDate(value: string | null | undefined): string {
+        const date = toDate(value);
+
+        return date ? shortDateFormatter.format(date) : '-';
+    }
+
     function formatFullDateTime(value: string | null | undefined): string {
         const date = toDate(value);
 
@@ -88,5 +100,5 @@ export function useFormattedDate() {
         return date ? numericDateTimeFormatter.format(date) : '-';
     }
 
-    return { formatCreate, formatDate, formatDateTime, formatFullDateTime, formatNumericDateTime };
+    return { formatCreate, formatDate, formatDateTime, formatShortDate, formatFullDateTime, formatNumericDateTime };
 }

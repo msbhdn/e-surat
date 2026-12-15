@@ -1,55 +1,85 @@
 <script setup lang="ts">
+import ArchiveRecordTable from '@/components/archive/ArchiveRecordTable.vue';
+import PlaceArchiveDialog from '@/components/archive/PlaceArchiveDialog.vue';
+import StorageLocationFormDialog from '@/components/archive/StorageLocationFormDialog.vue';
 import Heading from '@/components/Heading.vue';
-import SmartPagination from '@/components/SmartPagination.vue';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useFormattedDate } from '@/composables/useFormattedDate';
-import { categoryInbox } from '@/data/helpers';
+import HeadingSmall from '@/components/HeadingSmall.vue';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { usePermissions } from '@/composables/usePermissions';
 import AppLayout from '@/layouts/AppLayout.vue';
-import type { BreadcrumbItem, Letter, PaginatedData } from '@/types';
-import { Head, router, usePage } from '@inertiajs/vue3';
-import { Search } from '@lucide/vue';
-import { watchDebounced } from '@vueuse/core';
-import { shallowRef } from 'vue';
+import type { ArchiveRecord, BreadcrumbItem, PaginatedData, StorageBox, StorageLocation } from '@/types';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { Download, FolderBookmark, Plus, Printer, Settings2, Trash2 } from '@lucide/vue';
+import { computed, shallowRef } from 'vue';
+import { toast } from 'vue-sonner';
 
-const { formatDate } = useFormattedDate();
-
-defineProps<{
+const props = defineProps<{
     breadcrumbItems: BreadcrumbItem[];
-    letters: PaginatedData<Letter>;
+    locations: StorageLocation[];
+    unplaced: PaginatedData<ArchiveRecord>;
+    boxOptions: StorageBox[];
 }>();
 
-const page = usePage();
-const query = new URLSearchParams(page.url.split('?')[1] ?? '');
+const { can } = usePermissions();
 
-const search = shallowRef(query.get('search') || '');
-watchDebounced(
-    search,
-    () => {
-        router.get(
-            route('arsip.index'),
-            { search: search.value },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
-    },
-    {
-        debounce: 500,
-        maxWait: 1000,
-    },
-);
+const locationDialogOpen = shallowRef(false);
+const editingLocation = shallowRef<StorageLocation | null>(null);
+const deleteLocationOpen = shallowRef(false);
+const deleteLocationTarget = shallowRef<StorageLocation | null>(null);
+const placeOpen = shallowRef(false);
+const placing = shallowRef<ArchiveRecord | null>(null);
 
-function getCategoryName(value: string) {
-    const found = categoryInbox.find((cat) => cat.value === value);
-    return found ? found.name : '-';
+const totalBoxes = computed(() => props.locations.reduce((sum, location) => sum + (location.boxes_count ?? 0), 0));
+
+function openCreateLocation() {
+    editingLocation.value = null;
+    locationDialogOpen.value = true;
 }
 
-function goToDetail(letter_id: string) {
-    router.get(route('arsip.show', letter_id));
+function openEditLocation(location: StorageLocation) {
+    editingLocation.value = location;
+    locationDialogOpen.value = true;
+}
+
+function confirmDeleteLocation(location: StorageLocation) {
+    deleteLocationTarget.value = location;
+    deleteLocationOpen.value = true;
+}
+
+function deleteLocation() {
+    if (!deleteLocationTarget.value) {
+        return;
+    }
+
+    router.delete(route('arsip.locations.destroy', deleteLocationTarget.value.id), {
+        preserveScroll: true,
+        onError: (errors) => {
+            toast.error(errors.storage_location ?? errors.storage_box ?? 'Gagal menghapus. Silakan periksa isi lokasi/box.');
+        },
+    });
+}
+
+function openRecord(record: ArchiveRecord) {
+    if (!record.letter) {
+        return;
+    }
+
+    router.get(route('arsip.show', record.letter.letter_id));
+}
+
+function openPlace(record: ArchiveRecord) {
+    placing.value = record;
+    placeOpen.value = true;
 }
 </script>
 
@@ -59,62 +89,117 @@ function goToDetail(letter_id: string) {
     <AppLayout :breadcrumbs="breadcrumbItems">
         <div class="px-4 py-6">
             <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <Heading class="mb-0!" title="Arsip Surat" description="Arsip surat masuk yang telah ditutup" />
-                <InputGroup class="sm:max-w-62.5">
-                    <InputGroupInput
-                        id="search-archive-letter"
-                        v-model="search"
-                        aria-label="Cari arsip surat"
-                        autocomplete="off"
-                        placeholder="Cari"
-                    />
-                    <InputGroupAddon>
-                        <Search aria-hidden="true" />
-                    </InputGroupAddon>
-                </InputGroup>
+                <Heading class="mb-0!" title="Arsip Surat" description="Ringkasan lokasi penyimpanan arsip" />
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button as-child variant="outline">
+                        <a :href="route('arsip.export')">
+                            <Download class="size-4" />
+                            CSV
+                        </a>
+                    </Button>
+                    <Button as-child variant="outline">
+                        <a :href="route('arsip.print')" target="_blank" rel="noopener">
+                            <Printer class="size-4" />
+                            Cetak
+                        </a>
+                    </Button>
+                </div>
             </div>
 
-            <div class="space-y-6">
-                <ScrollArea class="rounded-lg border">
-                    <Table>
-                        <TableHeader class="bg-muted/30">
-                            <TableRow class="hover:bg-transparent">
-                                <TableHead class="min-w-32">Agenda</TableHead>
-                                <TableHead class="min-w-28">Kategori</TableHead>
-                                <TableHead class="min-w-42">Pengirim</TableHead>
-                                <TableHead class="min-w-42">Nomor Surat</TableHead>
-                                <TableHead class="min-w-46">Perihal</TableHead>
-                                <TableHead class="min-w-38">Tanggal Diterima</TableHead>
-                                <TableHead class="w-20">Status</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <TableRow
-                                v-for="item in letters.data"
-                                :key="item.id"
-                                tabindex="0"
-                                class="focus-visible:bg-muted/50 cursor-pointer focus-visible:outline-none"
-                                @click="goToDetail(item.letter_id)"
-                                @keydown.enter.prevent="goToDetail(item.letter_id)"
-                                @keydown.space.prevent="goToDetail(item.letter_id)"
-                            >
-                                <TableCell class="align-top">{{ item.agenda }}</TableCell>
-                                <TableCell class="align-top">{{ getCategoryName(item.category) }}</TableCell>
-                                <TableCell class="align-top">{{ item.sender }}</TableCell>
-                                <TableCell class="align-top">{{ item.number ?? '-' }}</TableCell>
-                                <TableCell class="align-top">{{ item.subject }}</TableCell>
-                                <TableCell class="align-top">{{ formatDate(item.receipt_date) }}</TableCell>
-                                <TableCell class="align-top">{{ item.status === 'open' ? 'Terbuka' : 'Selesai' }}</TableCell>
-                            </TableRow>
-                            <TableRow v-if="letters.data.length === 0">
-                                <TableCell colspan="7" class="text-muted-foreground text-center">Data tidak ditemukan.</TableCell>
-                            </TableRow>
-                        </TableBody>
-                    </Table>
-                    <ScrollBar orientation="horizontal" />
-                </ScrollArea>
-                <SmartPagination :links="letters.links" :total="letters.total" :items-per-page="letters.per_page" class="justify-end" />
+            <div class="mb-6 flex flex-wrap items-center gap-2">
+                <Button v-if="can('arsip.store') && locations.length > 0" @click="openCreateLocation">
+                    <Plus class="size-4" />
+                    Tambah Lokasi
+                </Button>
+                <Button as-child variant="secondary">
+                    <Link :href="route('arsip.records')">Lihat Semua Arsip</Link>
+                </Button>
             </div>
+
+            <section v-if="locations.length === 0" class="border-warning rounded-lg border border-dashed p-6">
+                <h2 class="text-sm font-medium">Belum ada lokasi penyimpanan</h2>
+                <p class="text-muted-foreground mt-1 text-sm">Silahkan buat lokasi penyimpanan, lalu tambahkan box/ordner di dalamnya.</p>
+                <Button v-if="can('arsip.store')" class="mt-4" @click="openCreateLocation">
+                    <Plus class="size-4" />
+                    Tambah Lokasi
+                </Button>
+            </section>
+
+            <template v-else>
+                <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
+                    <div v-for="location in locations" :key="location.id" class="rounded-lg border p-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="5 flex flex-col gap-0">
+                                <p class="text-muted-foreground block text-xs">Lokasi Penyimpanan</p>
+                                <Link :href="route('arsip.locations.show', location.id)" class="font-medium hover:underline">
+                                    {{ location.name }}
+                                </Link>
+                            </div>
+                            <div class="bg-primary/10 flex size-9 items-center justify-center gap-2 rounded-md border">
+                                <FolderBookmark class="text-primary size-4 shrink-0" aria-hidden="true" />
+                            </div>
+                        </div>
+                        <p class="text-muted-foreground mt-2 text-sm">
+                            {{ location.boxes_count ?? 0 }} box | {{ location.records_count ?? 0 }} arsip
+                        </p>
+                        <div class="mt-3 flex items-center justify-between gap-4">
+                            <Button as-child variant="outline" size="sm">
+                                <Link :href="route('arsip.locations.show', location.id)">Buka</Link>
+                            </Button>
+                            <div class="flex items-center gap-2">
+                                <Button
+                                    v-if="can('arsip.edit')"
+                                    variant="secondary"
+                                    size="icon-sm"
+                                    :aria-label="`Edit lokasi ${location.name}`"
+                                    @click="openEditLocation(location)"
+                                >
+                                    <Settings2 />
+                                </Button>
+                                <Button
+                                    v-if="can('arsip.delete')"
+                                    variant="secondary"
+                                    size="icon-sm"
+                                    :aria-label="`Hapus lokasi ${location.name}`"
+                                    @click="confirmDeleteLocation(location)"
+                                >
+                                    <Trash2 />
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <section class="mt-8 space-y-4">
+                <HeadingSmall title="Daftar Arsip Belum Ditempatkan" description="Tempatkan arsip agar mudah ditemukan kembali." />
+                <ArchiveRecordTable
+                    :archives="unplaced"
+                    :show-place-action="can('arsip.edit')"
+                    :show-storage="false"
+                    @open="openRecord"
+                    @place="openPlace"
+                />
+            </section>
         </div>
+
+        <StorageLocationFormDialog v-model:open="locationDialogOpen" :location="editingLocation" />
+
+        <AlertDialog v-model:open="deleteLocationOpen">
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Hapus lokasi penyimpanan?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Lokasi {{ deleteLocationTarget?.name }} akan dihapus. Lokasi hanya dapat dihapus jika tidak memiliki box aktif.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                    <AlertDialogAction class="bg-destructive hover:bg-destructive/90 text-white" @click="deleteLocation">Hapus</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        <PlaceArchiveDialog v-model:open="placeOpen" :archive="placing" :boxes="boxOptions" />
     </AppLayout>
 </template>

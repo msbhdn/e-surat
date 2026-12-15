@@ -24,16 +24,12 @@ const props = defineProps<{
 }>();
 
 type FormInput = {
-    letter_id_primary: number;
-    letter_recipient_id: number;
-    to_position_id: number;
+    memo_id: number;
     catatan: string;
 };
 
 const form: InertiaForm<FormInput> = useForm<FormInput>({
-    letter_id_primary: Number(props.letter.id),
-    letter_recipient_id: Number(props.memo.letter_recipient_id),
-    to_position_id: Number(props.memo.from_position_id),
+    memo_id: Number(props.memo.id),
     catatan: '',
 });
 useClearErrorsOnChange(form, { debounceMs: 120 });

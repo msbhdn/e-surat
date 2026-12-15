@@ -65,14 +65,16 @@ class HandleInertiaRequests extends Middleware
                                     $q->whereNull('read_at')
                                         ->whereHas('letter', function ($q2) {
                                             $q2->where('type', 'in')
-                                                ->where('category', 1);
+                                                ->where('category', 1)
+                                                ->where('status', 'open');
                                         });
                                 },
                                 'recipients as undangan_count' => function ($q) {
                                     $q->whereNull('read_at')
                                         ->whereHas('letter', function ($q2) {
                                             $q2->where('type', 'in')
-                                                ->where('category', 2);
+                                                ->where('category', 2)
+                                                ->where('status', 'open');
                                         });
                                 },
                                 'dispositions as disposisi_count' => function ($q) {

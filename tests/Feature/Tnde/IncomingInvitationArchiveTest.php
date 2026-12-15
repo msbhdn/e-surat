@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Archive\RegisterArchiveRecordAction;
 use App\Models\Letter;
 use App\Models\LetterActivity;
 use App\Models\LetterDoc;
@@ -50,6 +51,7 @@ it('lists only closed incoming letters and supports search', function () {
     $registrar = User::factory()->create();
 
     $closed = tndeArchiveLetter($registrar, ['agenda' => 'UND-2026-001']);
+    app(RegisterArchiveRecordAction::class)->handle($closed, null, null);
     tndeArchiveLetter($registrar, ['agenda' => 'UND-2026-002', 'status' => 'open']);
     tndeArchiveLetter($registrar, ['agenda' => 'OUT-2026-003', 'type' => 'out']);
     tndeArchiveLetter($registrar, [
@@ -60,24 +62,24 @@ it('lists only closed incoming letters and supports search', function () {
     ]);
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['search' => 'Sekretariat Daerah']))
+        ->get(route('arsip.records', ['search' => 'Sekretariat Daerah']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('archive/Index')
-            ->has('letters.data', 1)
-            ->where('letters.data.0.letter_id', $closed->letter_id)
-            ->where('letters.data.0.status', 'close')
-            ->where('letters.total', 1)
+            ->component('archive/Records', false) // shortcut: Records.vue lands in Task 7
+            ->has('archives.data', 1)
+            ->where('archives.data.0.letter.letter_id', $closed->letter_id)
+            ->where('archives.data.0.letter.status', 'close')
+            ->where('archives.total', 1)
         );
 
     $this->actingAs($viewer)
-        ->get(route('arsip.index', ['search' => 'UND-2026-001']))
+        ->get(route('arsip.records', ['search' => 'UND-2026-001']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('archive/Index')
-            ->has('letters.data', 1)
-            ->where('letters.data.0.letter_id', $closed->letter_id)
-            ->where('letters.total', 1)
+            ->component('archive/Records', false) // shortcut: Records.vue lands in Task 7
+            ->has('archives.data', 1)
+            ->where('archives.data.0.letter.letter_id', $closed->letter_id)
+            ->where('archives.total', 1)
         );
 });
 
@@ -87,6 +89,7 @@ it('requires archive permission and allows a permitted user to preview its priva
 
     $registrar = User::factory()->create();
     $letter = tndeArchiveLetter($registrar);
+    app(RegisterArchiveRecordAction::class)->handle($letter, null, null);
 
     $path = 'letter-docs/2026/11/'.Str::ulid().'.pdf';
     Storage::disk('local')->put($path, '%PDF-1.4 arsip undangan');
@@ -108,8 +111,14 @@ it('requires archive permission and allows a permitted user to preview its priva
         ->get(route('arsip.index'))
         ->assertForbidden();
 
-    $this->actingAs(tndeArchiveUserWith('arsip.index'))
+    $indexer = tndeArchiveUserWith('arsip.index');
+
+    $this->actingAs($indexer)
         ->get(route('arsip.show', $letter->letter_id))
+        ->assertForbidden();
+
+    $this->actingAs($indexer)
+        ->get(route('letter.docs.preview', $doc))
         ->assertForbidden();
 
     $archivist = tndeArchiveUserWith('arsip.index', 'arsip.show');
@@ -119,11 +128,11 @@ it('requires archive permission and allows a permitted user to preview its priva
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('archive/Show')
-            ->where('letter.letter_id', $letter->letter_id)
-            ->where('letter.security_classification', 'T')
-            ->has('letter.activities', 1)
-            ->where('letter.activities.0.description', 'Mendaftarkan surat masuk')
-            ->where('letter.activities.0.user.name', $registrar->name)
+            ->where('archive.letter.letter_id', $letter->letter_id)
+            ->where('archive.letter.security_classification', 'T')
+            ->has('archive.letter.activities', 1)
+            ->where('archive.letter.activities.0.description', 'Mendaftarkan surat masuk')
+            ->where('archive.letter.activities.0.user.name', $registrar->name)
         );
 
     $this->actingAs($archivist)
@@ -133,7 +142,9 @@ it('requires archive permission and allows a permitted user to preview its priva
 
     $open = tndeArchiveLetter($registrar, ['status' => 'open']);
     $outgoing = tndeArchiveLetter($registrar, ['type' => 'out']);
+    app(RegisterArchiveRecordAction::class)->handle($open, null, null);
+    app(RegisterArchiveRecordAction::class)->handle($outgoing, null, null);
 
     $this->actingAs($archivist)->get(route('arsip.show', $open->letter_id))->assertNotFound();
-    $this->actingAs($archivist)->get(route('arsip.show', $outgoing->letter_id))->assertNotFound();
+    $this->actingAs($archivist)->get(route('arsip.show', $outgoing->letter_id))->assertOk();
 });

@@ -28,6 +28,7 @@ class SentController extends Controller
     public function index(Request $request): Response
     {
         $sent = Letter::where('type', 'in')
+            ->where('status', 'open')
             ->select('letter_id', 'category', 'agenda', 'sender', 'subject', 'number', 'status', 'created_at')
             ->when($request->input('search'), function (Builder $query, string $search) {
                 $query->where(function (Builder $q) use ($search) {
