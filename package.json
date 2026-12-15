@@ -47,8 +47,8 @@
         "@tailwindcss/vite": "^4.3.5",
         "@vitejs/plugin-vue": "^6.0.11",
         "typescript": "^6.0.3",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0",
-        "vite-plus": "1.5.0",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+        "vite-plus": "^1.10.0",
         "vue-tsc": "^3.3.14"
     },
     "optionalDependencies": {
@@ -56,6 +56,6 @@
         "lightningcss-linux-x64-gnu": "^1.33.0"
     },
     "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
     }
 }
