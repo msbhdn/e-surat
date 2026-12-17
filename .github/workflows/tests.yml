@@ -9,8 +9,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  ci:
+  frontend:
+    name: frontend
+    uses: ./.github/workflows/frontend-ci.yml
+
+  backend:
+    name: backend
     runs-on: ubuntu-24.04
 
     steps:
@@ -26,21 +35,36 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
-
-      - name: Setup Application
-        run: composer setup
-
-      - name: Run CI Checks
-        run: composer ci:check
-
-      - name: Audit dependencies
+      - name: Setup PHP application
         run: |
-          composer audit --locked --no-dev
-          npm audit --omit=dev --audit-level=high
+          composer install --no-interaction --prefer-dist --optimize-autoloader
+          php -r "file_exists('.env') || copy('.env.example', '.env');"
+          php artisan key:generate
+          php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
+          php artisan migrate --force
+
+      - name: Run PHP quality & tests
+        run: composer test
+
+      - name: Audit PHP dependencies
+        run: composer audit --locked --no-dev
+
+  ci:
+    name: ci
+    if: always()
+    needs:
+      - frontend
+      - backend
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Verify CI jobs succeeded
+        run: |
+          if [ "${{ needs.frontend.result }}" != "success" ] || [ "${{ needs.backend.result }}" != "success" ]; then
+            echo "Frontend result: ${{ needs.frontend.result }}" >&2
+            echo "Backend result: ${{ needs.backend.result }}" >&2
+            exit 1
+          fi
 
   company-features:
     name: features [${{ matrix.features }}]

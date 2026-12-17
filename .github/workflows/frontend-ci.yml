@@ -1,0 +1,41 @@
+name: frontend-ci
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref untuk checkout (kosong = default event ref)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Setup Vite+ & install dependencies
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          node-version: "26"
+          cache: true
+          sfw: true
+
+      - name: Lint & format check (Vite+)
+        run: vp check
+
+      - name: Type check (Vue)
+        run: vp run types:check
+
+      - name: Build production assets
+        run: vp build
