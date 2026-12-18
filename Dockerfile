@@ -2,9 +2,9 @@
 
 # Image dibangun SEKALI per tag rilis lalu dipakai semua perusahaan.
 # Base image di-pin by digest; perbarui digest lewat `docker buildx imagetools inspect`.
-ARG NODE_IMAGE=node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
-ARG COMPOSER_IMAGE=composer:2.11.2@sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93
-ARG RUNTIME_IMAGE=dunglas/frankenphp:1.14.0-php8.4.28-alpine@sha256:f81693fa548684eb12964eeab78d86325b75c5cd91289c09ffc4dd4404a641e5
+ARG NODE_IMAGE=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+ARG COMPOSER_IMAGE=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646
+ARG RUNTIME_IMAGE=dunglas/frankenphp:1.14-php8.4-alpine@sha256:29aa5c7bf7ec50428879719233e382ddacaaaa20fb68893e7350b265a7548987
 
 # ---------------------------------------------------------------------------
 # 1. Aset frontend (Node 26)
@@ -20,7 +20,7 @@ COPY . .
 RUN npm run build
 
 # ---------------------------------------------------------------------------
-# 2. Dependensi PHP (Composer 2.11.1)
+# 2. Dependensi PHP (Composer 2.11.4)
 # ---------------------------------------------------------------------------
 FROM ${COMPOSER_IMAGE} AS vendor
 
