@@ -6,6 +6,8 @@ dan [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-18
+
 ### Added
 
 - Arsip terpadu untuk surat tertutup: ringkasan penyimpanan, daftar semua arsip dengan filter/pencarian, ekspor CSV, dan cetak.
@@ -18,6 +20,13 @@ dan [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Penutupan surat otomatis mendaftarkan arsip dan menyimpan metadata retensi.
 - Detail arsip memuat lokasi/box, status lifecycle, peminjaman, pemusnahan, dan audit; filter klasifikasi serta pemilihan box/peminjam memakai combobox pencarian.
 - Penyimpanan arsip lama dimigrasikan ke relasi lokasi/box; ekspor dan cetak mengikuti filter serta scope penyimpanan.
+- Base image Docker diperbarui: Node 26 (`node:26-alpine`, digest baru), Composer 2.11.4, dan FrankenPHP `1.14-php8.4-alpine` (digest baru).
+- Workflow CI frontend beralih ke reusable workflow `setup-vp`, dan `actions/setup-node` diperbarui.
+
+### Security
+
+- Remediasi advisory `composer audit` pada dependensi kriptografi, `guzzlehttp/guzzle` 8.8.1, `guzzlehttp/psr7` 3.7.0, serta paket `symfony/*` (`http-foundation`, `http-kernel`, `error-handler`, `mailer`, `mime`, `routing`, `serializer`).
+- Remediasi advisory `npm audit` dengan pembaruan `vite-plus` dan `ws` ke versi patched.
 
 ## [2.4.0] - 2026-11-26
 
@@ -87,7 +96,8 @@ dan [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Penerima disposisi dan nota dinas dapat membuat follow-up.
 - Backup deployment membaca `.env` dengan benar dan memakai path unit systemd yang tepat.
 
-[Unreleased]: https://github.com/msbhdn/e-surat/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/msbhdn/e-surat/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/msbhdn/e-surat/releases/tag/v2.5.0
 [2.4.0]: https://github.com/msbhdn/e-surat/releases/tag/v2.4.0
 [2.3.1]: https://github.com/msbhdn/e-surat/releases/tag/v2.3.1
 [2.3.0]: https://github.com/msbhdn/e-surat/releases/tag/v2.3.0
